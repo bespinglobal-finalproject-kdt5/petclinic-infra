@@ -10,9 +10,9 @@ variable "service_vpc_id" {
   type = string
 }
 
-variable "app_subnet_ids" {
-  description = "Private app subnets in the production AZ order."
-  type        = list(string)
+variable "app_subnet_ids_by_name" {
+  description = "Service VPC subnet IDs keyed by app_1 and app_2."
+  type        = object({ app_1 = string, app_2 = string })
 }
 
 variable "cluster_admins" {

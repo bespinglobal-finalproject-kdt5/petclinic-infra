@@ -1,24 +1,35 @@
+# 루트가 이 VPC ID를 EKS의 배치 검증, ALB 원본 확인, 관리 VPC 피어링에 전달한다.
 output "service_vpc_id" {
   value = aws_vpc.service.id
 }
 
+# EKS가 VPC의 app_1, app_2 키를 그대로 사용하도록 이름과 ID를 함께 넘긴다.
+output "app_subnet_ids_by_name" {
+  description = "App subnet IDs keyed by the service subnet names."
+  value       = local.app_subnet_ids_by_name
+  depends_on  = [aws_route_table_association.service]
+}
+
+# terraform output과 기존 호출자는 AZ 입력 순서의 목록을 사용한다.
 output "app_subnet_ids" {
   description = "App subnet IDs in availability_zones order."
-  value       = [aws_subnet.service["app_1"].id, aws_subnet.service["app_2"].id]
-  # Consumers (including CloudFront VPC origins) need the attached IGW and subnet routing ready.
-  depends_on = [aws_route_table_association.service]
+  value       = [local.app_subnet_ids_by_name.app_1, local.app_subnet_ids_by_name.app_2]
+  depends_on  = [aws_route_table_association.service]
 }
 
+# RDS 서브넷 그룹이 사용하는 두 서브넷을 루트에서도 조회할 수 있다.
 output "db_subnet_ids" {
   description = "DB subnet IDs in availability_zones order."
-  value       = [aws_subnet.service["db_1"].id, aws_subnet.service["db_2"].id]
+  value       = local.db_subnet_ids
 }
 
+# NLB가 사용하는 두 퍼블릭 서브넷을 출력한다. 첫 번째 서브넷에는 앱용 NAT도 있다.
 output "public_subnet_ids" {
   description = "Public subnet IDs in availability_zones order."
-  value       = [aws_subnet.service["public_1"].id, aws_subnet.service["public_2"].id]
+  value       = local.public_subnet_ids
 }
 
+# connectivity 모듈이 이 그룹에 EKS와 관리 EC2의 DB 접근 규칙을 추가한다.
 output "rds_security_group_id" {
   description = "Security group ID attached to the PetClinic RDS instance."
   value       = aws_security_group.rds.id

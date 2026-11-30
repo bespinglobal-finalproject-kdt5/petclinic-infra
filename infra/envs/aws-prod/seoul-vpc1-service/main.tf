@@ -9,10 +9,10 @@ terraform {
 }
 
 locals {
-  service_route_table_ids = {
-    app     = aws_route_table.service_app.id
-    public  = aws_route_table.service_public.id
-    private = aws_route_table.service_private.id
+  route_table_ids_by_tier = {
+    app    = aws_route_table.service_app.id
+    public = aws_route_table.service_public.id
+    db     = aws_route_table.service_private.id
   }
   tags        = { project = "petclinic", environment = var.environment }
   name_prefix = "petclinic-${var.environment}"

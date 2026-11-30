@@ -32,7 +32,7 @@ resource "aws_lb" "azure_dr" {
   internal                         = false
   enable_cross_zone_load_balancing = true
   security_groups                  = [aws_security_group.azure_dr_nlb.id]
-  subnets                          = [aws_subnet.service["public_1"].id, aws_subnet.service["public_2"].id]
+  subnets                          = local.public_subnet_ids
   depends_on                       = [aws_internet_gateway.service]
 }
 
@@ -88,7 +88,7 @@ data "aws_network_interface" "rds_writer" {
   }
   filter {
     name   = "subnet-id"
-    values = [aws_subnet.service["db_1"].id, aws_subnet.service["db_2"].id]
+    values = local.db_subnet_ids
   }
   filter {
     name   = "availability-zone"

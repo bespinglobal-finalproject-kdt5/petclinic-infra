@@ -58,7 +58,7 @@ EKS 담당자는 클러스터와 노드 그룹의 `tags`에 `project = "petclini
 | `public_subnet_ids`, `db_subnet_ids` | 각각 `[public_1, public_2]`, `[db_1, db_2]`. 퍼블릭 경로와 DB 서브넷 그룹에 쓰는 별도 목록이다. |
 | `management_vpc_id`, `management_subnet_id`, `management_public_subnet_id` | 서울 관리 VPC, 기존 프라이빗 서브넷, 빌드용 퍼블릭 서브넷의 ID다. |
 
-같은 Terraform 루트에서 EKS 모듈을 호출할 때는 `module.seoul_vpc1.service_vpc_id`, `module.seoul_vpc1.app_subnet_ids`를 입력으로 연결한다. 다른 작업 디렉터리에서는 운영 루트의 출력을 전달받는다. 아래 조회 명령은 저장소 루트에서 실행하며, 마지막 줄은 공유할 서브넷 ID를 쉼표로 구분해 출력한다. [네트워크 모듈 출력](seoul-vpc1-service/outputs.tf) · [운영 루트 출력](outputs.tf)
+운영 루트는 EKS에 `module.seoul_vpc1.service_vpc_id`와 `module.seoul_vpc1.app_subnet_ids_by_name`을 넘긴다. EKS는 서비스 VPC에서 사용한 `app_1`, `app_2` 이름으로 서브넷을 조회한다. 다른 작업 디렉터리에서는 운영 루트의 출력을 전달받는다. 아래 조회 명령은 저장소 루트에서 실행하며, 마지막 줄은 공유할 서브넷 ID를 쉼표로 구분해 출력한다. [네트워크 모듈 출력](seoul-vpc1-service/outputs.tf) · [운영 루트 출력](outputs.tf)
 
 ```sh
 terraform -chdir=infra/envs/aws-prod output -raw service_vpc_id
