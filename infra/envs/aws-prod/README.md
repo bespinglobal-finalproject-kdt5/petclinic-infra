@@ -55,6 +55,8 @@
 
 ### 정적 파일을 S3로 전환하는 순서
 
+운영 입력은 `serve_static_from_s3 = true`를 사용한다. 저장소의 변수 기본값은 `false`이므로 새 환경에서는 파일을 준비한 뒤 전환할 수 있다. 운영 설정에서 HTML과 API는 내부 ALB가, 아래 다섯 패턴의 정적 파일은 CloudFront가 OAC로 읽는 비공개 S3 버킷이 제공한다.
+
 1. 기본값 `serve_static_from_s3 = false`로 비공개 버킷, OAC, 버킷 정책을 준비한다. 웹과 API 요청은 기존 내부 ALB가 처리한다.
 2. 현재 EKS에서 서비스하는 웹 이미지와 **같은 릴리스**의 정적 파일을 `terraform output -raw static_bucket_name`으로 확인한 버킷에 올린다. URL과 S3 객체 키를 맞추고, 배포 산출물 목록과 객체의 내용·Content-Type을 대조한다. 초기 HTML이 참조하는 JS·CSS 외에 지연 로딩 청크와 미디어도 포함한다.
 3. 확인 후 운영 입력에 `serve_static_from_s3 = true`를 지정하고 plan을 검토한다. 전환하면 `/assets/*`, `/media/*`, `/*.js`, `/*.css`, `/favicon.ico`만 S3로 향한다. 우선순위가 높은 `/petclinic/api/*`와 기본 경로(HTML)는 내부 ALB를 유지한다. 배포 후 서비스 도메인에서 실제 JS·CSS의 상태·Content-Type과 API 응답을 확인한다.
