@@ -32,9 +32,9 @@ variable "availability_zones" {
 }
 
 variable "cloudfront_enabled" {
-  description = "Serve traffic through the distribution using the configured internal ALB."
+  description = "Serve production traffic through the existing internal ALB. Set false to bootstrap before the ALB is ready."
   type        = bool
-  default     = false
+  default     = true
   nullable    = false
 }
 
