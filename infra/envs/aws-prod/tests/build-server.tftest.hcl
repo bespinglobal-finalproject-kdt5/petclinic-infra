@@ -11,10 +11,11 @@ run "build_host" {
     values          = { id = "i-00000000000000001" }
   }
   variables {
-    ubuntu_ami_id        = "ami-00000000000000001"
-    vpc_id               = "vpc-00000000000000001"
-    management_subnet_id = "subnet-00000000000000001"
-    build_subnet_id      = "subnet-00000000000000003"
+    grafana_admin_password = "mock-only-grafana-password"
+    ubuntu_ami_id          = "ami-00000000000000001"
+    vpc_id                 = "vpc-00000000000000001"
+    management_subnet_id   = "subnet-00000000000000001"
+    build_subnet_id        = "subnet-00000000000000003"
   }
 
   assert {
