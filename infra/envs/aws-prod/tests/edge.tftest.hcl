@@ -109,6 +109,17 @@ run "external_eks_origin" {
   }
   assert {
     condition = (
+      aws_cloudfront_distribution.edge.web_acl_id == aws_wafv2_web_acl.edge.arn &&
+      aws_wafv2_web_acl.edge.scope == "CLOUDFRONT" &&
+      length(aws_wafv2_web_acl.edge.default_action[0].allow) == 1 &&
+      length(aws_wafv2_web_acl.edge.rule) == 3 &&
+      alltrue([for rule in aws_wafv2_web_acl.edge.rule : length(one(rule.override_action).count) == 1])
+    )
+    error_message = "The public distribution must use the console ACL with all three managed rule groups in Count mode."
+  }
+
+  assert {
+    condition = (
       aws_cloudfront_distribution.edge.enabled && length(aws_cloudfront_vpc_origin.eks) == 1 &&
       one(aws_cloudfront_vpc_origin.eks[0].vpc_origin_endpoint_config).arn == var.eks_alb_arn &&
       one(aws_cloudfront_vpc_origin.eks[0].vpc_origin_endpoint_config).origin_protocol_policy == "https-only" &&
