@@ -45,3 +45,14 @@ mock_resource "aws_wafv2_web_acl" {
     arn = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/mock/00000000-0000-4000-8000-000000000004"
   }
 }
+
+mock_resource "aws_s3_bucket" {
+  override_during = plan
+  defaults = {
+    arn                         = "arn:aws:s3:::petclinic-prod-static"
+    bucket_regional_domain_name = "petclinic-prod-static.s3.ap-northeast-2.amazonaws.com"
+  }
+}
+mock_resource "aws_cloudfront_origin_access_control" {
+  override_during = plan
+}

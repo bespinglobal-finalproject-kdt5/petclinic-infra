@@ -136,11 +136,12 @@ run "public_edge" {
   command = plan
   assert {
     condition = (
-      var.cloudfront_enabled &&
+      var.cloudfront_enabled && !var.serve_static_from_s3 &&
       data.aws_route53_zone.public.name == "mission-critical.site" && !data.aws_route53_zone.public.private_zone &&
       output.cloudfront_origin_prefix_list_id == module.cloudfront.cloudfront_origin_prefix_list_id &&
       output.public_url == module.cloudfront.public_url && output.cloudfront_domain_name == module.cloudfront.cloudfront_domain_name &&
-      output.cloudfront_distribution_id == module.cloudfront.cloudfront_distribution_id
+      output.cloudfront_distribution_id == module.cloudfront.cloudfront_distribution_id &&
+      output.static_bucket_name == module.cloudfront.static_bucket_name
     )
     error_message = "Production must enable CloudFront by default and expose the distribution endpoints for the existing public zone."
   }

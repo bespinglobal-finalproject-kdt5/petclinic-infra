@@ -38,6 +38,13 @@ variable "cloudfront_enabled" {
   nullable    = false
 }
 
+variable "serve_static_from_s3" {
+  description = "Route static asset paths to S3 after the deployed web release's assets have been uploaded and verified."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "eks_alb_arn" {
   description = "ARN of the EKS-managed internal ALB used to provision the CloudFront VPC origin."
   type        = string

@@ -39,12 +39,13 @@ module "eks" {
 }
 
 module "cloudfront" {
-  source             = "./cloudfront"
-  certificate_region = local.cloudfront_certificate_region
-  domain             = local.domain
-  vpc_id             = module.seoul_vpc1.service_vpc_id
-  eks_alb_arn        = var.eks_alb_arn
-  cloudfront_enabled = var.cloudfront_enabled
+  source               = "./cloudfront"
+  certificate_region   = local.cloudfront_certificate_region
+  domain               = local.domain
+  vpc_id               = module.seoul_vpc1.service_vpc_id
+  eks_alb_arn          = var.eks_alb_arn
+  cloudfront_enabled   = var.cloudfront_enabled
+  serve_static_from_s3 = var.serve_static_from_s3
 }
 
 module "connectivity" {

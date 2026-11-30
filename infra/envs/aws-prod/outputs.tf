@@ -40,6 +40,10 @@ output "cloudfront_origin_prefix_list_id" {
   value = module.cloudfront.cloudfront_origin_prefix_list_id
 }
 
+output "static_bucket_name" {
+  value = module.cloudfront.static_bucket_name
+}
+
 output "internal_alb_dns_name" {
   description = "Private ALB selected as the CloudFront origin when eks_alb_arn is set."
   value       = module.cloudfront.internal_alb_dns_name

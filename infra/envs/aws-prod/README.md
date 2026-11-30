@@ -53,6 +53,13 @@
 
 운영에서는 로컬 tfvars의 기존 `eks_alb_arn`을 유지한다. 새 환경에서 내부 ALB를 만들기 전에는 `cloudfront_enabled = false`로 지정하고 ARN을 생략한다. ALB가 준비되면 ARN을 입력해 비활성 상태에서 VPC Origin을 먼저 준비할 수 있다. 공개 전환 시에는 같은 ARN을 유지하고 `cloudfront_enabled = true`로 설정한다. 서울 ALB 인증서, 미국 동부 뷰어 인증서와 공통 DNS 검증 CNAME에는 삭제 보호가 설정돼 있다. [인증서](cloudfront/acm.tf) · [운영 변수 예시](terraform.tfvars.example)
 
+### 정적 파일을 S3로 전환하는 순서
+
+1. 기본값 `serve_static_from_s3 = false`로 비공개 버킷, OAC, 버킷 정책을 준비한다. 웹과 API 요청은 기존 내부 ALB가 처리한다.
+2. 현재 EKS에서 서비스하는 웹 이미지와 **같은 릴리스**의 정적 파일을 `terraform output -raw static_bucket_name`으로 확인한 버킷에 올린다. URL과 S3 객체 키를 맞추고, 배포 산출물 목록과 객체의 내용·Content-Type을 대조한다. 초기 HTML이 참조하는 JS·CSS 외에 지연 로딩 청크와 미디어도 포함한다.
+3. 확인 후 운영 입력에 `serve_static_from_s3 = true`를 지정하고 plan을 검토한다. 전환하면 `/assets/*`, `/media/*`, `/*.js`, `/*.css`, `/favicon.ico`만 S3로 향한다. 우선순위가 높은 `/petclinic/api/*`와 기본 경로(HTML)는 내부 ALB를 유지한다. 배포 후 서비스 도메인에서 실제 JS·CSS의 상태·Content-Type과 API 응답을 확인한다.
+4. 새 웹 릴리스도 정적 파일을 먼저 업로드하고 HTML을 배포한다. 문제가 생기면 `false`로 되돌려 적용하고, 필요하면 전환 경로의 CloudFront 캐시를 무효화한 뒤 확인한다.
+
 ## Azure DR에서 RDS로 가는 경로
 
 공개 `AWS-Azure` NLB는 서비스 VPC의 두 퍼블릭 서브넷에 걸쳐 있으며 교차 영역 로드 밸런싱을 사용한다. NLB 보안 그룹은 Azure NAT의 고정 IPv4 하나에서 오는 TCP 5432를 허용한다. RDS 보안 그룹은 NLB 보안 그룹에서 오는 같은 포트를 허용한다. 타깃 그룹은 TCP 상태 검사를 사용한다. [NLB와 보안 그룹](seoul-vpc1-service/azure-dr-nlb.tf)
