@@ -30,14 +30,10 @@ resource "aws_cloudfront_distribution" "edge" {
       }
     }
   }
-
-  default_cache_behavior {
-    origin_request_policy_id = var.cloudfront_enabled ? data.aws_cloudfront_origin_request_policy.api.id : null
-    target_origin_id         = "internal-alb"
-    allowed_methods          = ["GET", "HEAD"]
-    cached_methods           = ["GET", "HEAD"]
-    cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
-    viewer_protocol_policy   = "redirect-to-https"
+  origin {
+    domain_name              = aws_s3_bucket.static.bucket_regional_domain_name
+    origin_id                = "s3-static"
+    origin_access_control_id = aws_cloudfront_origin_access_control.static.id
   }
 
   ordered_cache_behavior {
@@ -48,6 +44,28 @@ resource "aws_cloudfront_distribution" "edge" {
     cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
     origin_request_policy_id = var.cloudfront_enabled ? data.aws_cloudfront_origin_request_policy.api.id : data.aws_cloudfront_origin_request_policy.except_host.id
     viewer_protocol_policy   = "https-only"
+  }
+
+  dynamic "ordered_cache_behavior" {
+    for_each = ["/assets/*", "/media/*", "/*.js", "/*.css", "/favicon.ico"]
+    content {
+      path_pattern           = ordered_cache_behavior.value
+      target_origin_id       = "s3-static"
+      viewer_protocol_policy = "redirect-to-https"
+      allowed_methods        = ["GET", "HEAD", "OPTIONS"]
+      cached_methods         = ["GET", "HEAD"]
+      cache_policy_id        = data.aws_cloudfront_cache_policy.optimized.id
+      compress               = true
+    }
+  }
+
+  default_cache_behavior {
+    origin_request_policy_id = var.cloudfront_enabled ? data.aws_cloudfront_origin_request_policy.api.id : null
+    target_origin_id         = "internal-alb"
+    allowed_methods          = ["GET", "HEAD"]
+    cached_methods           = ["GET", "HEAD"]
+    cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
+    viewer_protocol_policy   = "redirect-to-https"
   }
 
   custom_error_response {

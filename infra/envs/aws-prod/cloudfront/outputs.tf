@@ -10,6 +10,10 @@ output "cloudfront_domain_name" {
   value = aws_cloudfront_distribution.edge.domain_name
 }
 
+output "static_bucket_name" {
+  value = aws_s3_bucket.static.bucket
+}
+
 output "internal_alb_dns_name" {
   description = "DNS name of the configured EKS-managed ALB."
   value       = local.alb_dns_name

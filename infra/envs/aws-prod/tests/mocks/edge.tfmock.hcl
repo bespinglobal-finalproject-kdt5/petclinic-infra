@@ -38,3 +38,13 @@ mock_resource "aws_cloudfront_distribution" {
     hosted_zone_id = "ZMOCKCLOUDFRONT"
   }
 }
+mock_resource "aws_s3_bucket" {
+  override_during = plan
+  defaults = {
+    arn                         = "arn:aws:s3:::petclinic-prod-static"
+    bucket_regional_domain_name = "petclinic-prod-static.s3.ap-northeast-2.amazonaws.com"
+  }
+}
+mock_resource "aws_cloudfront_origin_access_control" {
+  override_during = plan
+}

@@ -133,7 +133,8 @@ run "public_edge" {
       data.aws_route53_zone.public.name == "mission-critical.site" && !data.aws_route53_zone.public.private_zone &&
       output.cloudfront_origin_prefix_list_id == module.cloudfront.cloudfront_origin_prefix_list_id &&
       output.public_url == module.cloudfront.public_url && output.cloudfront_domain_name == module.cloudfront.cloudfront_domain_name &&
-      output.cloudfront_distribution_id == module.cloudfront.cloudfront_distribution_id && output.internal_alb_dns_name == module.cloudfront.internal_alb_dns_name
+      output.cloudfront_distribution_id == module.cloudfront.cloudfront_distribution_id && output.internal_alb_dns_name == module.cloudfront.internal_alb_dns_name &&
+      output.static_bucket_name == module.cloudfront.static_bucket_name
     )
     error_message = "The root must look up the existing public zone and publish the edge endpoints."
   }

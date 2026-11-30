@@ -10,6 +10,10 @@ data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
 }
 
+data "aws_cloudfront_cache_policy" "optimized" {
+  name = "Managed-CachingOptimized"
+}
+
 data "aws_lb" "eks" {
   count = var.eks_alb_arn != null ? 1 : 0
   arn   = var.eks_alb_arn

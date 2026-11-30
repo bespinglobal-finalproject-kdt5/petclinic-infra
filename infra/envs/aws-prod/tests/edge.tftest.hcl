@@ -21,9 +21,9 @@ run "waiting_for_eks_origin" {
   assert {
     condition = (
       !aws_cloudfront_distribution.edge.enabled && length(aws_cloudfront_vpc_origin.eks) == 0 &&
-      one(aws_cloudfront_distribution.edge.origin).domain_name == "origin-pending.mission-critical.site" &&
-      length(one(aws_cloudfront_distribution.edge.origin).vpc_origin_config) == 0 &&
-      one(one(aws_cloudfront_distribution.edge.origin).custom_origin_config).origin_protocol_policy == "https-only" &&
+      one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).domain_name == "origin-pending.mission-critical.site" &&
+      length(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).vpc_origin_config) == 0 &&
+      one(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).custom_origin_config).origin_protocol_policy == "https-only" &&
       output.internal_alb_dns_name == null
     )
     error_message = "Keep the distribution disabled with an unserved origin until the EKS ALB exists."
@@ -67,6 +67,34 @@ run "waiting_for_eks_origin" {
     )
     error_message = "The demo UI and API must not have a viewer gate; writes remain API-only."
   }
+  assert {
+    condition = (
+      length(aws_cloudfront_distribution.edge.origin) == 2 &&
+      one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "s3-static"]).domain_name == aws_s3_bucket.static.bucket_regional_domain_name &&
+      one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "s3-static"]).origin_access_control_id == aws_cloudfront_origin_access_control.static.id &&
+      aws_cloudfront_origin_access_control.static.origin_access_control_origin_type == "s3" &&
+      aws_cloudfront_origin_access_control.static.signing_behavior == "always" &&
+      aws_cloudfront_origin_access_control.static.signing_protocol == "sigv4" &&
+      aws_s3_bucket_public_access_block.static.block_public_acls &&
+      aws_s3_bucket_public_access_block.static.block_public_policy &&
+      aws_s3_bucket_public_access_block.static.ignore_public_acls &&
+      aws_s3_bucket_public_access_block.static.restrict_public_buckets &&
+      aws_s3_bucket_versioning.static.versioning_configuration[0].status == "Enabled" &&
+      output.static_bucket_name == "petclinic-prod-static" &&
+      length(aws_cloudfront_distribution.edge.ordered_cache_behavior) == 6 &&
+      [for b in slice(aws_cloudfront_distribution.edge.ordered_cache_behavior, 1, 6) : b.path_pattern] == ["/assets/*", "/media/*", "/*.js", "/*.css", "/favicon.ico"] &&
+      data.aws_cloudfront_cache_policy.optimized.name == "Managed-CachingOptimized" &&
+      alltrue([for b in slice(aws_cloudfront_distribution.edge.ordered_cache_behavior, 1, 6) :
+        b.target_origin_id == "s3-static" &&
+        b.viewer_protocol_policy == "redirect-to-https" &&
+        b.cache_policy_id == data.aws_cloudfront_cache_policy.optimized.id &&
+        b.origin_request_policy_id == null &&
+        b.compress &&
+        !contains(b.allowed_methods, "POST")
+      ])
+    )
+    error_message = "Static asset paths must route after the API rule to the private S3 OAC origin with CachingOptimized and without forwarding the viewer Host header."
+  }
 }
 
 run "prepared_eks_origin" {
@@ -82,9 +110,9 @@ run "prepared_eks_origin" {
       !aws_cloudfront_distribution.edge.enabled &&
       length(aws_cloudfront_vpc_origin.eks) == 1 &&
       output.internal_alb_dns_name == data.aws_lb.eks[0].dns_name &&
-      one(aws_cloudfront_distribution.edge.origin).domain_name == "origin-pending.mission-critical.site" &&
-      length(one(aws_cloudfront_distribution.edge.origin).vpc_origin_config) == 0 &&
-      one(one(aws_cloudfront_distribution.edge.origin).custom_origin_config).origin_protocol_policy == "https-only" &&
+      one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).domain_name == "origin-pending.mission-critical.site" &&
+      length(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).vpc_origin_config) == 0 &&
+      one(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).custom_origin_config).origin_protocol_policy == "https-only" &&
       aws_cloudfront_distribution.edge.default_cache_behavior[0].origin_request_policy_id == null &&
       data.aws_cloudfront_origin_request_policy.except_host.name == "Managed-AllViewerExceptHostHeader" &&
       aws_cloudfront_distribution.edge.ordered_cache_behavior[0].origin_request_policy_id == data.aws_cloudfront_origin_request_policy.except_host.id
@@ -116,9 +144,9 @@ run "external_eks_origin" {
       data.aws_cloudfront_origin_request_policy.api.name == "Managed-AllViewer" &&
       aws_cloudfront_distribution.edge.default_cache_behavior[0].origin_request_policy_id == data.aws_cloudfront_origin_request_policy.api.id &&
       aws_cloudfront_distribution.edge.ordered_cache_behavior[0].origin_request_policy_id == data.aws_cloudfront_origin_request_policy.api.id &&
-      one(aws_cloudfront_distribution.edge.origin).domain_name == data.aws_lb.eks[0].dns_name &&
-      length(one(aws_cloudfront_distribution.edge.origin).custom_origin_config) == 0 &&
-      one(one(aws_cloudfront_distribution.edge.origin).vpc_origin_config).vpc_origin_id == aws_cloudfront_vpc_origin.eks[0].id
+      one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).domain_name == data.aws_lb.eks[0].dns_name &&
+      length(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).custom_origin_config) == 0 &&
+      one(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).vpc_origin_config).vpc_origin_id == aws_cloudfront_vpc_origin.eks[0].id
     )
     error_message = "Web and API requests must forward the viewer Host and reach the supplied private EKS ALB over HTTPS on port 443."
   }
