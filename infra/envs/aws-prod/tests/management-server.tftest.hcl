@@ -6,10 +6,11 @@ run "private_session_manager_host" {
   command = plan
   module { source = "./seoul-vpc2-management/server" }
   variables {
-    vpc_id               = "vpc-00000000000000001"
-    management_subnet_id = "subnet-00000000000000001"
-    ubuntu_ami_id        = "ami-00000000000000001"
-    build_subnet_id      = "subnet-00000000000000003"
+    grafana_admin_password = "mock-only-grafana-password"
+    vpc_id                 = "vpc-00000000000000001"
+    management_subnet_id   = "subnet-00000000000000001"
+    ubuntu_ami_id          = "ami-00000000000000001"
+    build_subnet_id        = "subnet-00000000000000003"
   }
 
   override_resource {
@@ -22,6 +23,12 @@ run "private_session_manager_host" {
     target          = aws_security_group.management
     override_during = plan
     values          = { id = "sg-00000000000000001" }
+  }
+
+  override_resource {
+    target          = aws_security_group.grafana
+    override_during = plan
+    values          = { id = "sg-00000000000000004" }
   }
 
   override_resource {
@@ -84,8 +91,12 @@ run "private_session_manager_host" {
       aws_vpc_security_group_egress_rule.ssm_https.from_port == 443 && aws_vpc_security_group_egress_rule.ssm_https.to_port == 443 &&
       one(aws_security_group.endpoints.ingress).protocol == "tcp" && one(aws_security_group.endpoints.ingress).from_port == 443 &&
       one(aws_security_group.endpoints.ingress).to_port == 443 &&
-      one(aws_security_group.endpoints.ingress).security_groups == toset([aws_security_group.management.id, aws_security_group.build.id])
+      one(aws_security_group.endpoints.ingress).security_groups == toset([
+        aws_security_group.management.id,
+        aws_security_group.build.id,
+        aws_security_group.grafana.id
+      ])
     )
-    error_message = "Both management and existing build hosts must reach the private SSM endpoints over HTTPS."
+    error_message = "Only the management, build and Grafana security groups may reach the private SSM endpoints over HTTPS."
   }
 }

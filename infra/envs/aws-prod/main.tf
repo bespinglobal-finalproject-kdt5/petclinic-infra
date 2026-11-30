@@ -17,9 +17,10 @@ module "seoul_vpc1" {
 }
 
 module "seoul_vpc2" {
-  source            = "./seoul-vpc2-management"
-  availability_zone = var.availability_zones[0]
-  service_peer_id   = module.connectivity.peering_connection_id
+  source                 = "./seoul-vpc2-management"
+  availability_zone      = var.availability_zones[0]
+  service_peer_id        = module.connectivity.peering_connection_id
+  grafana_admin_password = var.grafana_admin_password
 }
 
 module "eks" {

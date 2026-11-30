@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euxo pipefail                                      # 실패 시 중단, 실행 명령을 로그에 남김
+
+export DEBIAN_FRONTEND=noninteractive                   # apt 질문 창 끄기
+apt-get update                                          # 패키지 목록 갱신
+apt-get install -y docker.io docker-compose-v2          # Docker + compose 설치
+systemctl enable --now docker                           # 부팅 후에도 켜고, 지금 시작
+usermod -aG docker ubuntu                               # ubuntu가 sudo 없이 docker 사용
+
+install -d -o ubuntu -g ubuntu /opt/observability       # compose 디렉터리, 소유자 ubuntu
+
+cat > /opt/observability/docker-compose.yml << 'EOF'    # apply 때 Git yaml이 구멍에 채워짐
+${compose_yml}
+EOF
+
+cat > /opt/observability/prometheus.yml << 'EOF'
+${prometheus_yml}
+EOF
+
+cat > /opt/observability/loki-config.yaml << 'EOF'
+${loki_yaml}
+EOF
+
+cat > /opt/observability/.env << EOF                    # Grafana 관리자 비번 (Git에 없음)
+GF_SECURITY_ADMIN_PASSWORD=${grafana_admin_password}
+EOF
+
+chown -R ubuntu:ubuntu /opt/observability               # 디렉터리 소유권
+chmod 600 /opt/observability/.env                       # .env 다른 유저 읽기 금지
+
+cd /opt/observability
+docker compose up -d                                    # 이미지 pull 후 세 컨테이너 기동

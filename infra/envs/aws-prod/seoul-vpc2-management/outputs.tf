@@ -18,7 +18,9 @@ output "build_instance_id" {
 output "management_instance_id" {
   value = module.server.management_instance_id
 }
-
+output "grafana_instance_id" {
+  value = module.server.grafana_instance_id
+}
 output "management_role_name" {
   value = module.server.management_role_name
 }

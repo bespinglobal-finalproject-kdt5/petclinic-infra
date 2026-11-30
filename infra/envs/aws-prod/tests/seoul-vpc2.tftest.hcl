@@ -6,8 +6,9 @@ run "management_network" {
   command = plan
   module { source = "./seoul-vpc2-management" }
   variables {
-    availability_zone = "ap-northeast-2a"
-    service_peer_id   = "pcx-00000000000000002"
+    grafana_admin_password = "mock-only-grafana-password"
+    availability_zone      = "ap-northeast-2a"
+    service_peer_id        = "pcx-00000000000000002"
   }
 
   assert {

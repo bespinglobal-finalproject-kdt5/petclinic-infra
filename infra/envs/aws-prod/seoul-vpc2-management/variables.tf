@@ -3,3 +3,8 @@ variable "availability_zone" {
   type        = string
   nullable    = false
 }
+
+variable "grafana_admin_password" {
+  type      = string
+  sensitive = true
+}

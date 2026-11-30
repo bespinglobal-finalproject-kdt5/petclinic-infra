@@ -51,6 +51,11 @@ variable "db_master_password" {
   default   = "123456789"
 }
 
+variable "grafana_admin_password" {
+  type      = string
+  sensitive = true
+}
+
 variable "cluster_name" {
   type    = string
   default = "petclinic-prod-eks"

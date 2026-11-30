@@ -15,3 +15,8 @@ variable "management_subnet_id" {
   description = "Private subnet for the management host and SSM endpoints."
   type        = string
 }
+
+variable "grafana_admin_password" {
+  type      = string
+  sensitive = true
+}
