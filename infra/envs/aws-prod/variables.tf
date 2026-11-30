@@ -32,7 +32,14 @@ variable "availability_zones" {
 }
 
 variable "cloudfront_enabled" {
-  description = "Serve traffic through the distribution using the configured internal ALB."
+  description = "Serve production traffic through the existing internal ALB. Set false to bootstrap before the ALB is ready."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
+variable "serve_static_from_s3" {
+  description = "Route static asset paths to S3 after the deployed web release's assets have been uploaded and verified."
   type        = bool
   default     = false
   nullable    = false

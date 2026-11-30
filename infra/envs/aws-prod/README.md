@@ -32,7 +32,7 @@
 | `admin_principal_arns` | 필수 입력. 운영자가 관리할 IAM 사용자·역할 ARN 목록이다. 관리 EC2 역할은 루트가 자동으로 추가한다. |
 | `db_master_password` | RDS 마스터 계정의 비밀번호 입력. DB 모듈의 쓰기 전용 인수로 전달한다. |
 | `eks_alb_arn` | 내부 ALB의 ARN. 지정하면 해당 ALB용 HTTPS VPC Origin을 준비한다. 기본값은 `null`이다. |
-| `cloudfront_enabled` | 기본값은 `false`다. `true`로 설정하면 준비된 VPC Origin을 배포에 연결하고 도메인 트래픽을 받는다. |
+| `cloudfront_enabled` | 운영 루트의 기본값은 `true`다. `true`이면 CloudFront가 `eks_alb_arn`에 해당하는 내부 ALB로 요청을 전달한다. |
 
 | 작업 | 루트 출력 |
 |---|---|
@@ -49,9 +49,16 @@
 
 11월 28일 기준 공개 ALB의 HTTP 80과 내부 ALB의 HTTPS 443 대상 그룹은 모두 정상이다. Route 53의 `mission-critical.site` A·AAAA 별칭은 CloudFront를 가리킨다. [Route 53](cloudfront/dns.tf)
 
-운영 입력의 `eks_alb_arn`은 기존 내부 ALB를 지정한다. VPC Origin은 `https-only`로 배포돼 있고, `cloudfront_enabled = false`이므로 배포는 비활성 상태다. 이때 원본은 `origin-pending.mission-critical.site`이고 기본 경로에는 원본 요청 정책이 없다. API 경로에는 `Managed-AllViewerExceptHostHeader`를 사용한다. [배포 설정](cloudfront/cloudfront.tf) · [VPC Origin](cloudfront/vpc-origin.tf)
+11월 30일 공개 전환 후 요청은 Route 53 → CloudFront → HTTPS VPC Origin → 기존 EKS 내부 ALB로 전달된다. `cloudfront_enabled = true`일 때 웹과 API 경로 모두 `Managed-AllViewer`로 서비스 도메인의 Host 헤더를 전달한다. 전환 후 `https://mission-critical.site/`에서 PetClinic HTML을, `/petclinic/api/vets`에서 JSON을 각각 HTTP 200으로 확인했다. [배포 설정](cloudfront/cloudfront.tf) · [VPC Origin](cloudfront/vpc-origin.tf)
 
-전환할 때는 내부 ALB의 인증서와 서비스 도메인의 Host 헤더로 웹·API 응답을 확인한다. `eks_alb_arn`을 유지하고 `cloudfront_enabled = true`로 plan하면 배포를 활성화하고 두 경로 모두 `Managed-AllViewer`로 뷰어의 Host를 전달한다. 서울 ALB와 미국 동부 뷰어 인증서 및 공통 DNS 검증 CNAME에는 삭제 보호가 설정돼 있다. [인증서](cloudfront/acm.tf)
+운영에서는 로컬 tfvars의 기존 `eks_alb_arn`을 유지한다. 새 환경에서 내부 ALB를 만들기 전에는 `cloudfront_enabled = false`로 지정하고 ARN을 생략한다. ALB가 준비되면 ARN을 입력해 비활성 상태에서 VPC Origin을 먼저 준비할 수 있다. 공개 전환 시에는 같은 ARN을 유지하고 `cloudfront_enabled = true`로 설정한다. 서울 ALB 인증서, 미국 동부 뷰어 인증서와 공통 DNS 검증 CNAME에는 삭제 보호가 설정돼 있다. [인증서](cloudfront/acm.tf) · [운영 변수 예시](terraform.tfvars.example)
+
+### 정적 파일을 S3로 전환하는 순서
+
+1. 기본값 `serve_static_from_s3 = false`로 비공개 버킷, OAC, 버킷 정책을 준비한다. 웹과 API 요청은 기존 내부 ALB가 처리한다.
+2. 현재 EKS에서 서비스하는 웹 이미지와 **같은 릴리스**의 정적 파일을 `terraform output -raw static_bucket_name`으로 확인한 버킷에 올린다. URL과 S3 객체 키를 맞추고, 배포 산출물 목록과 객체의 내용·Content-Type을 대조한다. 초기 HTML이 참조하는 JS·CSS 외에 지연 로딩 청크와 미디어도 포함한다.
+3. 확인 후 운영 입력에 `serve_static_from_s3 = true`를 지정하고 plan을 검토한다. 전환하면 `/assets/*`, `/media/*`, `/*.js`, `/*.css`, `/favicon.ico`만 S3로 향한다. 우선순위가 높은 `/petclinic/api/*`와 기본 경로(HTML)는 내부 ALB를 유지한다. 배포 후 서비스 도메인에서 실제 JS·CSS의 상태·Content-Type과 API 응답을 확인한다.
+4. 새 웹 릴리스도 정적 파일을 먼저 업로드하고 HTML을 배포한다. 문제가 생기면 `false`로 되돌려 적용하고, 필요하면 전환 경로의 CloudFront 캐시를 무효화한 뒤 확인한다.
 
 ## Azure DR에서 RDS로 가는 경로
 

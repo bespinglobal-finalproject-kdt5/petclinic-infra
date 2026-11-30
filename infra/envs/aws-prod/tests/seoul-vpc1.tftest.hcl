@@ -76,11 +76,18 @@ run "service_network" {
   assert {
     condition = (
       output.service_vpc_id == aws_vpc.service.id &&
+      output.app_subnet_ids_by_name.app_1 == aws_subnet.service["app_1"].id &&
+      output.app_subnet_ids_by_name.app_2 == aws_subnet.service["app_2"].id &&
       output.app_subnet_ids == [aws_subnet.service["app_1"].id, aws_subnet.service["app_2"].id] &&
       output.db_subnet_ids == [aws_subnet.service["db_1"].id, aws_subnet.service["db_2"].id] &&
       output.public_subnet_ids == [aws_subnet.service["public_1"].id, aws_subnet.service["public_2"].id]
     )
     error_message = "Output IDs must select the correct resources in operator AZ order."
+  }
+
+  assert {
+    condition     = aws_db_instance.petclinic.backup_retention_period == 7
+    error_message = "The production PostgreSQL instance must retain automated backups for 7 days."
   }
 
   assert {

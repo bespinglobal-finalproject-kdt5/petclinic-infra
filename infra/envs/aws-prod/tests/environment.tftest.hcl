@@ -36,10 +36,16 @@ override_resource {
   values = { zone_id = "ZMOCKPUBLIC" }
 }
 
+# The console ACL is imported in production. The mock provider cannot import it.
+override_resource {
+  target = module.cloudfront.aws_wafv2_web_acl.edge
+}
+
 # Synthetic account and Seoul AZs for mock plans only.
 variables {
   grafana_admin_password = "mock-only-grafana-password"
   aws_account_id         = "123456789012"
+  eks_alb_arn            = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/example/0123456789abcdef"
   aws_region             = "ap-northeast-2"
   availability_zones     = ["ap-northeast-2a", "ap-northeast-2c"]
   # Test fixtures only. Deployment versions are operator inputs.
@@ -130,18 +136,24 @@ run "public_edge" {
   command = plan
   assert {
     condition = (
+      var.cloudfront_enabled && !var.serve_static_from_s3 &&
       data.aws_route53_zone.public.name == "mission-critical.site" && !data.aws_route53_zone.public.private_zone &&
       output.cloudfront_origin_prefix_list_id == module.cloudfront.cloudfront_origin_prefix_list_id &&
       output.public_url == module.cloudfront.public_url && output.cloudfront_domain_name == module.cloudfront.cloudfront_domain_name &&
-      output.cloudfront_distribution_id == module.cloudfront.cloudfront_distribution_id && output.internal_alb_dns_name == module.cloudfront.internal_alb_dns_name &&
+      output.cloudfront_distribution_id == module.cloudfront.cloudfront_distribution_id &&
       output.static_bucket_name == module.cloudfront.static_bucket_name
     )
-    error_message = "The root must look up the existing public zone and publish the edge endpoints."
+    error_message = "Production must enable CloudFront by default and expose the distribution endpoints for the existing public zone."
   }
 }
 
 run "seoul_certificate_before_eks_origin" {
   command = plan
+
+  variables {
+    cloudfront_enabled = false
+    eks_alb_arn        = null
+  }
 
   override_resource {
     target          = module.cloudfront.aws_acm_certificate.alb

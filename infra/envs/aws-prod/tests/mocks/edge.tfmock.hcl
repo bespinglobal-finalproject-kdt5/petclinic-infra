@@ -38,6 +38,14 @@ mock_resource "aws_cloudfront_distribution" {
     hosted_zone_id = "ZMOCKCLOUDFRONT"
   }
 }
+
+mock_resource "aws_wafv2_web_acl" {
+  override_during = plan
+  defaults = {
+    arn = "arn:aws:wafv2:us-east-1:123456789012:global/webacl/mock/00000000-0000-4000-8000-000000000004"
+  }
+}
+
 mock_resource "aws_s3_bucket" {
   override_during = plan
   defaults = {

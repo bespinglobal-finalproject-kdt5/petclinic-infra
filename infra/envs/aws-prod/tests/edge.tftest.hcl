@@ -21,9 +21,9 @@ run "waiting_for_eks_origin" {
   assert {
     condition = (
       !aws_cloudfront_distribution.edge.enabled && length(aws_cloudfront_vpc_origin.eks) == 0 &&
-      one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).domain_name == "origin-pending.mission-critical.site" &&
-      length(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).vpc_origin_config) == 0 &&
-      one(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).custom_origin_config).origin_protocol_policy == "https-only" &&
+      one(aws_cloudfront_distribution.edge.origin).domain_name == "origin-pending.mission-critical.site" &&
+      length(one(aws_cloudfront_distribution.edge.origin).vpc_origin_config) == 0 &&
+      one(one(aws_cloudfront_distribution.edge.origin).custom_origin_config).origin_protocol_policy == "https-only" &&
       output.internal_alb_dns_name == null
     )
     error_message = "Keep the distribution disabled with an unserved origin until the EKS ALB exists."
@@ -67,8 +67,113 @@ run "waiting_for_eks_origin" {
     )
     error_message = "The demo UI and API must not have a viewer gate; writes remain API-only."
   }
+}
+
+run "prepared_eks_origin" {
+  command = plan
+  module { source = "./cloudfront" }
+
+  variables {
+    eks_alb_arn = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/eks/0123456789abcdef"
+  }
+
   assert {
     condition = (
+      !aws_cloudfront_distribution.edge.enabled &&
+      length(aws_cloudfront_vpc_origin.eks) == 1 &&
+      output.internal_alb_dns_name == data.aws_lb.eks[0].dns_name &&
+      one(aws_cloudfront_distribution.edge.origin).domain_name == "origin-pending.mission-critical.site" &&
+      length(one(aws_cloudfront_distribution.edge.origin).vpc_origin_config) == 0 &&
+      one(one(aws_cloudfront_distribution.edge.origin).custom_origin_config).origin_protocol_policy == "https-only" &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].origin_request_policy_id == null &&
+      data.aws_cloudfront_origin_request_policy.except_host.name == "Managed-AllViewerExceptHostHeader" &&
+      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].origin_request_policy_id == data.aws_cloudfront_origin_request_policy.except_host.id
+    )
+    error_message = "An internal ALB alone must leave the distribution on its disabled configuration."
+  }
+}
+
+run "reject_enabled_without_origin" {
+  command = plan
+  module { source = "./cloudfront" }
+  variables { cloudfront_enabled = true }
+  expect_failures = [var.cloudfront_enabled]
+}
+
+run "external_eks_origin" {
+  command = plan
+  module { source = "./cloudfront" }
+  variables {
+    cloudfront_enabled = true
+    eks_alb_arn        = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/eks/0123456789abcdef"
+  }
+  assert {
+    condition = (
+      output.static_bucket_name == "petclinic-prod-static" &&
+      one(aws_cloudfront_distribution.edge.origin).origin_id == "internal-alb" &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].target_origin_id == "internal-alb" &&
+      one(aws_cloudfront_distribution.edge.ordered_cache_behavior).path_pattern == "/petclinic/api/*" &&
+      one(aws_cloudfront_distribution.edge.ordered_cache_behavior).target_origin_id == "internal-alb"
+    )
+    error_message = "Provision the static bucket first and keep all traffic on the ALB until cutover."
+  }
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.edge.web_acl_id == aws_wafv2_web_acl.edge.arn &&
+      aws_wafv2_web_acl.edge.scope == "CLOUDFRONT" &&
+      length(aws_wafv2_web_acl.edge.default_action[0].allow) == 1 &&
+      length(aws_wafv2_web_acl.edge.rule) == 3 &&
+      alltrue([for rule in aws_wafv2_web_acl.edge.rule : length(one(rule.override_action).count) == 1])
+    )
+    error_message = "The public distribution must use the console ACL with all three managed rule groups in Count mode."
+  }
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.edge.enabled && length(aws_cloudfront_vpc_origin.eks) == 1 &&
+      one(aws_cloudfront_vpc_origin.eks[0].vpc_origin_endpoint_config).arn == var.eks_alb_arn &&
+      one(aws_cloudfront_vpc_origin.eks[0].vpc_origin_endpoint_config).origin_protocol_policy == "https-only" &&
+      one(aws_cloudfront_vpc_origin.eks[0].vpc_origin_endpoint_config).https_port == 443 &&
+      data.aws_cloudfront_origin_request_policy.api.name == "Managed-AllViewer" &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].origin_request_policy_id == data.aws_cloudfront_origin_request_policy.api.id &&
+      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].origin_request_policy_id == data.aws_cloudfront_origin_request_policy.api.id &&
+      one(aws_cloudfront_distribution.edge.origin).domain_name == data.aws_lb.eks[0].dns_name &&
+      length(one(aws_cloudfront_distribution.edge.origin).custom_origin_config) == 0 &&
+      one(one(aws_cloudfront_distribution.edge.origin).vpc_origin_config).vpc_origin_id == aws_cloudfront_vpc_origin.eks[0].id
+    )
+    error_message = "Web and API requests must forward the viewer Host and reach the supplied private EKS ALB over HTTPS on port 443."
+  }
+}
+
+run "reject_public_eks_origin" {
+  command = plan
+  module { source = "./cloudfront" }
+  variables {
+    eks_alb_arn = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/public/0123456789abcdef"
+  }
+  override_data {
+    target = data.aws_lb.eks[0]
+    values = { internal = false }
+  }
+  expect_failures = [data.aws_lb.eks[0]]
+}
+
+run "serve_uploaded_static_assets" {
+  command = plan
+  module { source = "./cloudfront" }
+
+  variables {
+    cloudfront_enabled   = true
+    eks_alb_arn          = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/eks/0123456789abcdef"
+    serve_static_from_s3 = true
+  }
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].target_origin_id == "internal-alb" &&
+      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].path_pattern == "/petclinic/api/*" &&
+      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].target_origin_id == "internal-alb" &&
       length(aws_cloudfront_distribution.edge.origin) == 2 &&
       one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "s3-static"]).domain_name == aws_s3_bucket.static.bucket_regional_domain_name &&
       one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "s3-static"]).origin_access_control_id == aws_cloudfront_origin_access_control.static.id &&
@@ -95,72 +200,4 @@ run "waiting_for_eks_origin" {
     )
     error_message = "Static asset paths must route after the API rule to the private S3 OAC origin with CachingOptimized and without forwarding the viewer Host header."
   }
-}
-
-run "prepared_eks_origin" {
-  command = plan
-  module { source = "./cloudfront" }
-
-  variables {
-    eks_alb_arn = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/eks/0123456789abcdef"
-  }
-
-  assert {
-    condition = (
-      !aws_cloudfront_distribution.edge.enabled &&
-      length(aws_cloudfront_vpc_origin.eks) == 1 &&
-      output.internal_alb_dns_name == data.aws_lb.eks[0].dns_name &&
-      one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).domain_name == "origin-pending.mission-critical.site" &&
-      length(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).vpc_origin_config) == 0 &&
-      one(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).custom_origin_config).origin_protocol_policy == "https-only" &&
-      aws_cloudfront_distribution.edge.default_cache_behavior[0].origin_request_policy_id == null &&
-      data.aws_cloudfront_origin_request_policy.except_host.name == "Managed-AllViewerExceptHostHeader" &&
-      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].origin_request_policy_id == data.aws_cloudfront_origin_request_policy.except_host.id
-    )
-    error_message = "An internal ALB alone must leave the distribution on its disabled configuration."
-  }
-}
-
-run "reject_enabled_without_origin" {
-  command = plan
-  module { source = "./cloudfront" }
-  variables { cloudfront_enabled = true }
-  expect_failures = [var.cloudfront_enabled]
-}
-
-run "external_eks_origin" {
-  command = plan
-  module { source = "./cloudfront" }
-  variables {
-    cloudfront_enabled = true
-    eks_alb_arn        = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/eks/0123456789abcdef"
-  }
-  assert {
-    condition = (
-      aws_cloudfront_distribution.edge.enabled && length(aws_cloudfront_vpc_origin.eks) == 1 &&
-      one(aws_cloudfront_vpc_origin.eks[0].vpc_origin_endpoint_config).arn == var.eks_alb_arn &&
-      one(aws_cloudfront_vpc_origin.eks[0].vpc_origin_endpoint_config).origin_protocol_policy == "https-only" &&
-      one(aws_cloudfront_vpc_origin.eks[0].vpc_origin_endpoint_config).https_port == 443 &&
-      data.aws_cloudfront_origin_request_policy.api.name == "Managed-AllViewer" &&
-      aws_cloudfront_distribution.edge.default_cache_behavior[0].origin_request_policy_id == data.aws_cloudfront_origin_request_policy.api.id &&
-      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].origin_request_policy_id == data.aws_cloudfront_origin_request_policy.api.id &&
-      one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).domain_name == data.aws_lb.eks[0].dns_name &&
-      length(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).custom_origin_config) == 0 &&
-      one(one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "internal-alb"]).vpc_origin_config).vpc_origin_id == aws_cloudfront_vpc_origin.eks[0].id
-    )
-    error_message = "Web and API requests must forward the viewer Host and reach the supplied private EKS ALB over HTTPS on port 443."
-  }
-}
-
-run "reject_public_eks_origin" {
-  command = plan
-  module { source = "./cloudfront" }
-  variables {
-    eks_alb_arn = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/public/0123456789abcdef"
-  }
-  override_data {
-    target = data.aws_lb.eks[0]
-    values = { internal = false }
-  }
-  expect_failures = [data.aws_lb.eks[0]]
 }
