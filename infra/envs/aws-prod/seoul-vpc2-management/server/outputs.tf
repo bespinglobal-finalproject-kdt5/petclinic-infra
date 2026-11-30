@@ -21,3 +21,7 @@ output "management_security_group_id" {
 output "management_private_ip" {
   value = aws_instance.management.private_ip
 }
+
+output "grafana_instance_id" {
+  value = aws_instance.grafana.id
+}

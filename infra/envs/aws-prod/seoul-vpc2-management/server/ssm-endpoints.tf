@@ -20,10 +20,13 @@ resource "aws_security_group" "endpoints" {
   egress      = []
 
   ingress {
-    protocol        = "tcp"
-    from_port       = 443
-    to_port         = 443
-    security_groups = [aws_security_group.management.id, aws_security_group.build.id]
+    protocol  = "tcp"
+    from_port = 443
+    to_port   = 443
+    security_groups = [aws_security_group.management.id,
+      aws_security_group.build.id,
+      aws_security_group.grafana.id
+    ]
   }
 
   tags = merge(local.tags, { Name = "${local.management_name}-ssm-endpoints-sg" })

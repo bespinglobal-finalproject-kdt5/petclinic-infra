@@ -64,6 +64,11 @@ output "management_instance_id" {
   value       = module.seoul_vpc2.management_instance_id
 }
 
+output "grafana_instance_id" {
+  description = "Private Seoul Grafana EC2 target for Session Manager."
+  value       = module.seoul_vpc2.grafana_instance_id
+}
+
 output "eks_manual_values" {
   value = {
     cluster_name             = module.eks.cluster_name

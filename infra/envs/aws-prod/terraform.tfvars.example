@@ -1,5 +1,6 @@
 # Copy to terraform.tfvars when setting up a new checkout.
 # Replace the sample account ID with the deployment account ID.
+# terraform.tfvars is gitignored (*.tfvars).
 aws_account_id     = "123456789012"
 aws_region         = "ap-northeast-2"
 availability_zones = ["ap-northeast-2a", "ap-northeast-2c"]
@@ -19,3 +20,6 @@ addon_versions = {
 eks_alb_arn = null
 # Enable only when ready to serve the domain through CloudFront.
 cloudfront_enabled = false
+
+# Grafana login (admin). Copy to local terraform.tfvars only; do not commit the real value.
+grafana_admin_password = "change-me"
