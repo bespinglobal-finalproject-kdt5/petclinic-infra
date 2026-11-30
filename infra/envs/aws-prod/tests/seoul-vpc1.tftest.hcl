@@ -86,6 +86,11 @@ run "service_network" {
   }
 
   assert {
+    condition     = aws_db_instance.petclinic.backup_retention_period == 7
+    error_message = "The production PostgreSQL instance must retain automated backups for 7 days."
+  }
+
+  assert {
     condition = (
       !aws_lb.azure_dr.internal && aws_lb.azure_dr.enable_cross_zone_load_balancing &&
       aws_lb_listener.azure_dr.port == 5432 && aws_lb_listener.azure_dr.protocol == "TCP" &&
