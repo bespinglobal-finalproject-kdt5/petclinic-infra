@@ -20,8 +20,8 @@ addon_versions = {
 eks_alb_arn = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/example/0123456789abcdef"
 # For a new environment without an ALB, set this to false and omit eks_alb_arn.
 cloudfront_enabled = true
-# Enable only after the current web release assets are present in the static bucket.
-serve_static_from_s3 = false
+# Production serves verified web release assets from S3. Use false for an empty bucket or rollback.
+serve_static_from_s3 = true
 
 # Grafana login (admin). Copy to local terraform.tfvars only; do not commit the real value.
 grafana_admin_password = "change-me"
