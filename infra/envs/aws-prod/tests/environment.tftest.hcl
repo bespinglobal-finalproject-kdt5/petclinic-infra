@@ -36,6 +36,11 @@ override_resource {
   values = { zone_id = "ZMOCKPUBLIC" }
 }
 
+# The console ACL is imported in production. The mock provider cannot import it.
+override_resource {
+  target = module.cloudfront.aws_wafv2_web_acl.edge
+}
+
 # Synthetic account and Seoul AZs for mock plans only.
 variables {
   grafana_admin_password = "mock-only-grafana-password"

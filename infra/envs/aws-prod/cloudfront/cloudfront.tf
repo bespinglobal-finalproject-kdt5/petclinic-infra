@@ -4,6 +4,7 @@ locals {
 }
 
 resource "aws_cloudfront_distribution" "edge" {
+  web_acl_id      = aws_wafv2_web_acl.edge.arn
   enabled         = var.cloudfront_enabled
   is_ipv6_enabled = true
   aliases         = [var.domain]
