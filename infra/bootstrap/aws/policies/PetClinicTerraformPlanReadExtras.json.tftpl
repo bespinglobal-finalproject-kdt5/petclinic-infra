@@ -57,6 +57,15 @@
       "Effect": "Allow",
       "Action": "wafv2:GetWebACL",
       "Resource": "arn:aws:wafv2:us-east-1:${account_id}:global/webacl/${web_acl_name}/*"
+    },
+    {
+      "Sid": "ReadPetClinicSpaFunction",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:DescribeFunction",
+        "cloudfront:GetFunction"
+      ],
+      "Resource": "arn:aws:cloudfront::${account_id}:function/petclinic-prod-spa-rewrite"
     }
   ]
 }
