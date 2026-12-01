@@ -15,6 +15,18 @@ run "service_network" {
     management_host_cidr   = "10.20.0.19/32"
   }
 
+  override_data {
+    target = data.aws_cloudwatch_log_groups.postgresql
+    values = {
+      log_group_names = ["/aws/rds/instance/petclinic-db/postgresql", "/aws/rds/instance/petclinic-db/postgresql-old"]
+    }
+  }
+
+  assert {
+    condition     = output.existing_postgresql_log_group_names == toset([output.postgresql_log_group_name])
+    error_message = "Only import the exact PostgreSQL log group, even when a similarly named group exists."
+  }
+
   assert {
     condition     = aws_vpc.service.cidr_block == "10.10.0.0/22" && aws_vpc.service.enable_dns_support && aws_vpc.service.enable_dns_hostnames
     error_message = "Unexpected Seoul service VPC CIDR or DNS configuration."
@@ -83,6 +95,15 @@ run "service_network" {
       output.public_subnet_ids == [aws_subnet.service["public_1"].id, aws_subnet.service["public_2"].id]
     )
     error_message = "Output IDs must select the correct resources in operator AZ order."
+  }
+
+  assert {
+    condition = (
+      aws_db_instance.petclinic.parameter_group_name == aws_db_parameter_group.petclinic.name &&
+      one([for p in aws_db_parameter_group.petclinic.parameter : p.value if p.name == "rds.logical_replication"]) == "1" &&
+      toset(split(",", one([for p in aws_db_parameter_group.petclinic.parameter : p.value if p.name == "shared_preload_libraries"]))) == toset(["pg_stat_statements", "pg_tle", "pgaudit"])
+    )
+    error_message = "The audit parameter group must preserve logical replication and the production preload libraries."
   }
 
   assert {
