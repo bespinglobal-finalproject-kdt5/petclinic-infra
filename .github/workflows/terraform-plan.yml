@@ -6,6 +6,7 @@ on:
     paths:
       - "infra/**"
       - ".github/workflows/terraform-plan.yml"
+      - ".github/scripts/terraform-plan-summary.sh"
 
 permissions:
   contents: read
@@ -36,20 +37,13 @@ jobs:
         uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: "1.12.2"
+          terraform_wrapper: false
 
       - name: Configure AWS credentials with OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
           aws-region: ap-northeast-2
-
-      - name: Write AWS Terraform variables
-        env:
-          AWS_TF_VARS: ${{ secrets.AWS_TF_VARS }}
-        run: |
-          umask 077
-          printf '%s\n' "$AWS_TF_VARS" \
-            > infra/envs/aws-prod/ci.auto.tfvars
 
       - name: Initialize AWS Terraform
         run: |
@@ -58,43 +52,16 @@ jobs:
             -lockfile=readonly
 
       - name: Create AWS Terraform plan
-        shell: bash
-        run: |
-          set +e
-
-          terraform -chdir=infra/envs/aws-prod plan \
-            -input=false \
-            -no-color \
-            -detailed-exitcode \
-            > aws-plan.txt 2>&1
-
-          status=$?
-
-          cat aws-plan.txt
-
-          if [ "$status" -eq 1 ]; then
-            echo "AWS Terraform plan failed."
-            exit 1
-          elif [ "$status" -eq 2 ]; then
-            echo "AWS Terraform plan contains changes."
-            exit 0
-          else
-            echo "AWS Terraform plan has no changes."
-            exit 0
-          fi
+        env:
+          TF_VARS: ${{ secrets.AWS_TF_VARS }}
+        run: bash .github/scripts/terraform-plan-summary.sh infra/envs/aws-prod aws-plan.txt
 
       - name: Upload AWS plan result
-        if: always() && hashFiles('aws-plan.txt') != ''
         uses: actions/upload-artifact@v4
         with:
           name: terraform-plan-aws-${{ github.event.pull_request.number }}
           path: aws-plan.txt
           retention-days: 7
-
-      - name: Remove AWS Terraform variables
-        if: always()
-        run: |
-          rm -f infra/envs/aws-prod/ci.auto.tfvars
 
   plan-azure:
     name: Azure DR Terraform Plan
@@ -110,6 +77,7 @@ jobs:
         uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: "1.12.2"
+          terraform_wrapper: false
 
       - name: Login to Azure with OIDC
         uses: azure/login@v2
@@ -117,14 +85,6 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Write Azure Terraform variables
-        env:
-          AZURE_TF_VARS: ${{ secrets.AZURE_TF_VARS }}
-        run: |
-          umask 077
-          printf '%s\n' "$AZURE_TF_VARS" \
-            > infra/envs/azure-dr/ci.auto.tfvars
 
       - name: Initialize Azure Terraform
         env:
@@ -143,40 +103,12 @@ jobs:
           ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
           ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
           ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-        shell: bash
-        run: |
-          set +e
-
-          terraform -chdir=infra/envs/azure-dr plan \
-            -input=false \
-            -no-color \
-            -detailed-exitcode \
-            > azure-plan.txt 2>&1
-
-          status=$?
-
-          cat azure-plan.txt
-
-          if [ "$status" -eq 1 ]; then
-            echo "Azure Terraform plan failed."
-            exit 1
-          elif [ "$status" -eq 2 ]; then
-            echo "Azure Terraform plan contains changes."
-            exit 0
-          else
-            echo "Azure Terraform plan has no changes."
-            exit 0
-          fi
+          TF_VARS: ${{ secrets.AZURE_TF_VARS }}
+        run: bash .github/scripts/terraform-plan-summary.sh infra/envs/azure-dr azure-plan.txt
 
       - name: Upload Azure plan result
-        if: always() && hashFiles('azure-plan.txt') != ''
         uses: actions/upload-artifact@v4
         with:
           name: terraform-plan-azure-${{ github.event.pull_request.number }}
           path: azure-plan.txt
           retention-days: 7
-
-      - name: Remove Azure Terraform variables
-        if: always()
-        run: |
-          rm -f infra/envs/azure-dr/ci.auto.tfvars

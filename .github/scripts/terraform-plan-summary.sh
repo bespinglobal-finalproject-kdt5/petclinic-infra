@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$1
+summary=$2
+umask 077
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+
+: "${TF_VARS:?Terraform input secret is empty}"
+printf '%s\n' "$TF_VARS" > "$work/ci.tfvars"
+unset TF_VARS
+
+status=0
+terraform -chdir="$root" plan -json -input=false -lock-timeout=60s -detailed-exitcode \
+  -var-file="$work/ci.tfvars" > "$work/events" 2> "$work/stderr" || status=$?
+case "$status" in
+  0|2)
+    # UI events contain resource addresses and actions, separate from attribute values.
+    jq -rs '
+      if any(.[]; .type == "change_summary") then
+        (.[] | select(.type == "planned_change") | [.change.action, .change.resource.addr] | @tsv),
+        (.[] | select(.type == "change_summary") | .changes |
+          "Add \(.add), change \(.change), remove \(.remove)")
+      else error("Missing Terraform change summary") end
+    ' "$work/events" > "$summary"
+    cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+    ;;
+  *)
+    # HCL parser diagnostics can quote the input line, including credentials.
+    echo "::error::Terraform plan failed. Check the categories below or reproduce privately."
+    jq -r 'select(.type == "diagnostic") | .diagnostic |
+      if ((.range.filename // "") | endswith("ci.tfvars")) then
+        "Check tfvars syntax or value at line \(.range.start.line)."
+      elif (.summary | test("required variable"; "i")) then "Missing required input variable."
+      elif ((.summary + " " + .detail) | test("AccessDenied|not authorized|AuthorizationFailed"; "i"))
+        then "Cloud provider or backend denied access."
+      elif (.summary | test("lock"; "i")) then "State lock error."
+      else "Terraform configuration, state or provider error." end
+    ' "$work/events" | sort -u
+    exit "$status"
+    ;;
+esac

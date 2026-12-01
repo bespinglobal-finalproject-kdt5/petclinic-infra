@@ -1,6 +1,6 @@
 config {
-  module = true
-  force  = false
+  call_module_type = "local"
+  force            = false
 }
 
 # 추후에 azure도 할 예정

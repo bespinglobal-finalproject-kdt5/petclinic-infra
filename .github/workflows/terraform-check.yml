@@ -52,8 +52,8 @@ jobs:
 
       - name: Run TFLint
         run: |
-          tflint --chdir=infra/envs/aws-prod
-          tflint --chdir=infra/envs/azure-dr
+          tflint --chdir=infra/envs/aws-prod --config="$GITHUB_WORKSPACE/.tflint.hcl"
+          tflint --chdir=infra/envs/azure-dr --config="$GITHUB_WORKSPACE/.tflint.hcl"
 
       - name: Run Checkov security scan
         uses: bridgecrewio/checkov-action@v12
