@@ -46,10 +46,16 @@ jobs:
           aws-region: ap-northeast-2
 
       - name: Initialize AWS Terraform
+        env:
+          STATE_BUCKET: ${{ vars.AWS_TF_STATE_BUCKET }}
         run: |
+          backend=()
+          if [[ -n "$STATE_BUCKET" ]]; then
+            backend+=("-backend-config=bucket=$STATE_BUCKET")
+          fi
           terraform -chdir=infra/envs/aws-prod init \
             -input=false \
-            -lockfile=readonly
+            -lockfile=readonly "${backend[@]}"
 
       - name: Create AWS Terraform plan
         env:

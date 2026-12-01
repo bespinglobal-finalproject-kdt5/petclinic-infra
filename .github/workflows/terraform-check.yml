@@ -31,10 +31,13 @@ jobs:
         shell: bash
         # 실제 State backend에 접근하지 않는 검증
         run: |
-          for dir in infra/envs/aws-prod infra/envs/azure-dr; do
+          for dir in infra/bootstrap/aws infra/envs/aws-prod infra/envs/azure-dr; do
             terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$dir" validate
           done
+
+      - name: Test AWS account bootstrap
+        run: terraform -chdir=infra/bootstrap/aws test -no-color
 
       - name: Test AWS infrastructure rules
         run: terraform -chdir=infra/envs/aws-prod test -no-color

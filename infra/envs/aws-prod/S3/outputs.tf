@@ -17,3 +17,7 @@ output "cw_archive_bucket_id" {
   description = "S3 bucket that stores exported EKS control-plane and RDS CloudWatch logs. Grafana does not read this bucket."
   value       = aws_s3_bucket.archive.id
 }
+
+output "existing_log_split_group_names" {
+  value = setintersection(data.aws_cloudwatch_log_groups.log_split.log_group_names, [local.log_split_group_name])
+}

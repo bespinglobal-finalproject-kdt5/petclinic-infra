@@ -16,3 +16,10 @@ import {
   to = module.cloudfront.aws_wafv2_web_acl.edge
   id = "6585351e-6d4d-43a8-9191-ea132bbbcbbb/CreatedByCloudFront-39992858/CLOUDFRONT@us-east-1"
 }
+
+# Adopt only the Lambda's exact log group. In an empty account Terraform creates it.
+import {
+  for_each = module.audit.existing_log_split_group_names
+  to       = module.audit.aws_cloudwatch_log_group.log_split
+  id       = each.value
+}

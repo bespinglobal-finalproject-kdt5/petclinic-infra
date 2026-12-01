@@ -1,0 +1,34 @@
+# Copy to adopt.tf only when adopting the existing complete production bootstrap.
+import {
+  to = aws_s3_bucket.state
+  id = var.state_bucket_name
+}
+import {
+  to = aws_s3_bucket_versioning.state
+  id = var.state_bucket_name
+}
+import {
+  to = aws_s3_bucket_public_access_block.state
+  id = var.state_bucket_name
+}
+import {
+  to = aws_s3_bucket_server_side_encryption_configuration.state
+  id = var.state_bucket_name
+}
+import {
+  to = aws_iam_openid_connect_provider.github
+  id = "arn:aws:iam::${var.aws_account_id}:oidc-provider/token.actions.githubusercontent.com"
+}
+import {
+  to = aws_iam_role.plan
+  id = "petclinic-github-terraform-plan"
+}
+import {
+  to = aws_iam_role_policy_attachment.view_only
+  id = "petclinic-github-terraform-plan/arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
+}
+import {
+  for_each = local.plan_policies
+  to       = aws_iam_role_policy.plan[each.key]
+  id       = "petclinic-github-terraform-plan:${each.key}"
+}

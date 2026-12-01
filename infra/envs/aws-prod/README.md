@@ -83,3 +83,13 @@ EKS 모듈 분리 이전 체크아웃을 갱신했다면 운영 루트에서 `te
 CloudFront 원본을 연결할 때는 서울 서비스 서브넷의 여유 IP, VPC Origin 할당량과 서비스 연결 역할 권한을 확인한다. DNS에는 이미 위임된 운영 영역을 사용한다. [도메인 import](imports.tf) · [ALB 인수 절차](SUBNET-RULES.md)
 
 빌드 서버 추가와 피어링 복원 이전 배치도는 참고용으로 보존한다. 현재 라우팅은 서브넷 문서를 기준으로 확인한다. [이전 전체 배치도](../../../docs/architecture/awsdac/overview.png) · [이전 서울 서비스망](../../../docs/architecture/awsdac/seoul-network.png) · [현재 서브넷과 라우팅](SUBNET-RULES.md)
+
+### 새 계정 준비와 내부 ALB 교체
+
+계정의 state 버킷과 GitHub Actions Plan 역할을 먼저 준비한다. [AWS 계정 초기 설정](../../bootstrap/aws/README.md)
+
+EKS 내부 ALB의 ARN은 컨트롤러가 ALB를 재생성하면 바뀐다. CloudFront는 Terraform 입력 `eks_alb_arn`에 연결되어 있다. 현재 운영 값을 자동으로 다시 조회하는 워크플로는 없다.
+
+- EKS 담당자는 새 내부 ALB의 서비스 VPC, HTTPS 리스너, 정상 타깃을 확인하고 새 ARN을 전달한다. 운영 ALB를 교체할 예정이면 기존 ALB가 트래픽을 받는 동안 새 ALB를 준비한다.
+- 인프라 담당자는 로컬 운영 변수와 GitHub Environment의 `AWS_TF_VARS`에서 `eks_alb_arn`을 함께 갱신한다. 새 ALB용 VPC origin을 먼저 만들고 배포의 동적 경로를 새 origin으로 바꾸는 단계별 변경을 계획한다. 연결된 기존 VPC origin의 직접 수정에는 AWS의 연결 해제 절차가 필요하다. [AWS VPC origin 변경 절차](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html)
+- CloudFront 배포가 완료되고 운영 도메인의 API 조회가 정상인 것을 확인한 뒤 기존 origin과 ALB를 정리한다. 이전 ALB가 이미 사라진 경우에는 새 origin 배포가 끝날 때까지 API 요청이 실패할 수 있다.
