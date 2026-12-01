@@ -1,0 +1,114 @@
+name: Terraform Plan
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform-plan.yml"
+      - ".github/scripts/terraform-plan-summary.sh"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# AWS OIDC 로그인
+# S3 backend 초기화
+# 실제 Terraform state 조회
+# AWS 리소스 변경사항 확인
+# 결과를 artifact로 저장  
+
+jobs:
+  plan-aws:
+    name: AWS Terraform Plan
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    environment: terraform-plan
+
+    steps:
+      - name: Check out PR code
+        uses: actions/checkout@v6
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: "1.12.2"
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials with OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ap-northeast-2
+
+      - name: Initialize AWS Terraform
+        run: |
+          terraform -chdir=infra/envs/aws-prod init \
+            -input=false \
+            -lockfile=readonly
+
+      - name: Create AWS Terraform plan
+        env:
+          TF_VARS: ${{ secrets.AWS_TF_VARS }}
+        run: bash .github/scripts/terraform-plan-summary.sh infra/envs/aws-prod aws-plan.txt
+
+      - name: Upload AWS plan result
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan-aws-${{ github.event.pull_request.number }}
+          path: aws-plan.txt
+          retention-days: 7
+
+  plan-azure:
+    name: Azure DR Terraform Plan
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    environment: terraform-plan
+
+    steps:
+      - name: Check out PR code
+        uses: actions/checkout@v6
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: "1.12.2"
+          terraform_wrapper: false
+
+      - name: Login to Azure with OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Initialize Azure Terraform
+        env:
+          ARM_USE_OIDC: "true"
+          ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          terraform -chdir=infra/envs/azure-dr init \
+            -input=false \
+            -lockfile=readonly
+
+      - name: Create Azure Terraform plan
+        env:
+          ARM_USE_OIDC: "true"
+          ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          TF_VARS: ${{ secrets.AZURE_TF_VARS }}
+        run: bash .github/scripts/terraform-plan-summary.sh infra/envs/azure-dr azure-plan.txt
+
+      - name: Upload Azure plan result
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan-azure-${{ github.event.pull_request.number }}
+          path: azure-plan.txt
+          retention-days: 7
