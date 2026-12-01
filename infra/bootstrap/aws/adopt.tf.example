@@ -28,7 +28,7 @@ import {
   id = "petclinic-github-terraform-plan/arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
 }
 import {
-  for_each = local.plan_policies
+  for_each = toset(keys(local.plan_policies))
   to       = aws_iam_role_policy.plan[each.key]
   id       = "petclinic-github-terraform-plan:${each.key}"
 }
