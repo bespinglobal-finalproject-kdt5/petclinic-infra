@@ -1,28 +1,64 @@
 name: Terraform CI
+
 on:
   pull_request:
     branches: [main]
+
 permissions:
   contents: read
+
 jobs:
   check:
-    name: Terraform format and validate
-    runs-on: ubuntu-latest
+    name: Check Terraform CI
+    runs-on: ubuntu-24.04
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      # PR에 올라온 Terraform 코드를 GitHub Actions 실행 환경으로 가져옴
+      - name: Check out PR code
+        uses: actions/checkout@v6
+
+      # Terraform 1.12.2 버전을 고정해서 사용 => 멘토님께서 버전 관리 어떻게 할지 여쭤보심
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: '1.12.2'
-      - run: terraform fmt -check -recursive infra
-      - name: Validate configured environments without remote state
+
+      # Terraform 포맷 검사
+      - name: Check Terraform formatting
+        run: terraform fmt -check -diff -recursive infra
+
+      - name: Validate AWS and Azure configurations
         shell: bash
+        # 실제 State backend에 접근하지 않는 검증
         run: |
-          for dir in infra/envs/*; do
-            compgen -G "$dir/*.tf" > /dev/null || continue
+          for dir in infra/envs/aws-prod infra/envs/azure-dr; do
             terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$dir" validate
           done
-      - name: Run AWS production mock plan tests (no AWS credentials)
+
+      - name: Test AWS infrastructure rules
         run: terraform -chdir=infra/envs/aws-prod test -no-color
-      - name: Run Azure DR mock plan tests (no Azure credentials)
+
+      - name: Test Azure DR infrastructure rules
         run: terraform -chdir=infra/envs/azure-dr test -no-color
+
+      - name: Run TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.59.1
+
+      - name: Initialize TFLint plugins
+        run: tflint --init
+
+      - name: Run TFLint
+        run: |
+          tflint --chdir=infra/envs/aws-prod
+          tflint --chdir=infra/envs/azure-dr
+
+      - name: Run Checkov security scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra
+          framework: terraform
+          quiet: true
+          soft_fail: true # 추후에 false로 바꿀 예정
