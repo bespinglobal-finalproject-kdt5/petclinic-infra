@@ -98,6 +98,15 @@ run "service_network" {
   }
 
   assert {
+    condition = (
+      aws_db_instance.petclinic.parameter_group_name == aws_db_parameter_group.petclinic.name &&
+      one([for p in aws_db_parameter_group.petclinic.parameter : p.value if p.name == "rds.logical_replication"]) == "1" &&
+      toset(split(",", one([for p in aws_db_parameter_group.petclinic.parameter : p.value if p.name == "shared_preload_libraries"]))) == toset(["pg_stat_statements", "pg_tle", "pgaudit"])
+    )
+    error_message = "The audit parameter group must preserve logical replication and the production preload libraries."
+  }
+
+  assert {
     condition     = aws_db_instance.petclinic.backup_retention_period == 7
     error_message = "The production PostgreSQL instance must retain automated backups for 7 days."
   }
