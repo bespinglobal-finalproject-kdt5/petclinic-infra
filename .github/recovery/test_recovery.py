@@ -1,9 +1,11 @@
 import json
+import os
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
 import checkpoint as cp
-from run import DB_ADDR, ORIGIN, inspect_changes
+from run import DB_ADDR, ORIGIN, inspect_changes, recover
 
 
 class RecoveryTests(unittest.TestCase):
@@ -48,6 +50,52 @@ class RecoveryTests(unittest.TestCase):
                 "expected",
                 True,
             )
+
+    def test_access_preparation_cannot_modify_surviving_db(self):
+        change = self.change(["update"], backup_retention_period=7)
+        change[0]["change"]["before"] = {"backup_retention_period": 0}
+        with self.assertRaises(ValueError):
+            inspect_changes(change, "snapshot", protect_database=True)
+
+    @patch.dict(os.environ, {"RDS_MASTER_PASSWORD": "fixture"})
+    @patch("run.old_origin_arn")
+    @patch("run.fingerprint", return_value="newer-data")
+    @patch("run.waf_id", return_value=None)
+    @patch(
+        "run.database",
+        return_value={
+            "DBInstanceStatus": "available",
+            "Endpoint": {"Address": "existing"},
+        },
+    )
+    @patch("run.sp.run")
+    @patch("run.check_images")
+    def test_divergent_db_stops_before_foundation_and_cutover(
+        self, images, git, db, waf, fingerprint, old_origin
+    ):
+        point = {
+            "id": "checkpoint",
+            "snapshot": "snapshot",
+            "images": {},
+            "charts": {},
+            "site": {},
+            "kube_revision": "f" * 40,
+            "table_hash": "older-data",
+        }
+        store, tf = Mock(), Mock()
+        store.load.return_value = point
+        tf.outputs.return_value = {"management_instance_id": "management"}
+        with self.assertRaisesRegex(ValueError, "Surviving DB differs"):
+            recover(store, tf, Path("."), "restore")
+        tf.stage.assert_called_once()
+        self.assertTrue(tf.stage.call_args.kwargs["protect_database"])
+        self.assertEqual(
+            tf.stage.call_args.kwargs["targets"],
+            ["module.seoul_vpc2", "module.connectivity"],
+        )
+        fingerprint.assert_called_once_with("management", "existing")
+        store.restore_site.assert_not_called()
+        old_origin.assert_not_called()
 
     def test_preserve_db_settings(self):
         change = self.change(["update"], username="another-admin")

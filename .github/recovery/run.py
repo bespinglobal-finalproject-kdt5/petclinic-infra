@@ -38,7 +38,7 @@ FOUNDATION = [
 ]
 
 
-def inspect_changes(resources, snapshot, allow_detach=False):
+def inspect_changes(resources, snapshot, allow_detach=False, protect_database=False):
     changes = []
     for resource in resources:
         if resource["mode"] != "managed":
@@ -53,6 +53,10 @@ def inspect_changes(resources, snapshot, allow_detach=False):
         ):
             raise ValueError(f"Refusing deletion or replacement of {addr}")
         if addr == DB_ADDR:
+            if protect_database:
+                raise ValueError(
+                    "DB change during access preparation; preserving existing database"
+                )
             if (
                 "create" in actions
                 and change["after"].get("snapshot_identifier") != snapshot
@@ -112,7 +116,16 @@ class Terraform:
             for k, v in json.loads(self.call("output", "-json", quiet=True)).items()
         }
 
-    def stage(self, point, variables, *, targets=(), detach=False, preview=False):
+    def stage(
+        self,
+        point,
+        variables,
+        *,
+        targets=(),
+        detach=False,
+        preview=False,
+        protect_database=False,
+    ):
         overlay = self.work / "overlay.tfvars.json"
         overlay.write_text(json.dumps(variables))
         plan = self.work / "phase.tfplan"
@@ -140,7 +153,10 @@ class Terraform:
             )
         data = json.loads(self.call("show", "-json", str(plan), quiet=True))
         changes = inspect_changes(
-            data.get("resource_changes", []), point["snapshot"], detach
+            data.get("resource_changes", []),
+            point["snapshot"],
+            detach,
+            protect_database,
         )
         for addr, actions in changes:
             print(f"  {'/'.join(actions)} {addr}", flush=True)
@@ -253,20 +269,6 @@ def recover(store, tf, work, operation):
     db = database()
     if db and db["DBInstanceStatus"] not in ("available", "backing-up"):
         raise ValueError("Existing DB is transitioning; wait and rerun")
-    if db:
-        try:
-            current = proof(f"https://{DOMAIN}", point["owner_id"])
-        except OSError as exc:
-            if getattr(exc, "code", None) == 404:
-                raise ValueError(
-                    "Existing DB owner record is missing; recovery stopped"
-                ) from None
-            # Edge may be down. Check privately through the application before cutover.
-        else:
-            if current != point["owner_hash"]:
-                raise ValueError(
-                    "Live owner differs from the checkpoint; preserving existing DB"
-                )
     expected = point["snapshot"]
     base = {
         "db_master_password": os.environ["RDS_MASTER_PASSWORD"],
@@ -275,6 +277,20 @@ def recover(store, tf, work, operation):
         "cloudfront_enabled": False,
         "eks_alb_arn": None,
     }
+    if db and operation == "restore":
+        # The public edge can be broken or point at the wrong origin. Inspect the DB
+        # directly before any workload or DB change, rebuilding only its access path.
+        tf.stage(
+            point,
+            base,
+            targets=["module.seoul_vpc2", "module.connectivity"],
+            protect_database=True,
+        )
+        instance = tf.outputs()["management_instance_id"]
+        if fingerprint(instance, db["Endpoint"]["Address"]) != point["table_hash"]:
+            raise ValueError(
+                "Surviving DB differs from checkpoint; DB and traffic preserved"
+            )
     old = old_origin_arn(tf)
     tf.stage(point, base, targets=FOUNDATION, preview=operation == "preview")
     if operation == "preview":

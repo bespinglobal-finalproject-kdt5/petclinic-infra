@@ -167,7 +167,9 @@ def images():
                     expected = f"ghcr.io/bespinglobal-finalproject-kdt5/petclinic-{app}"
                     if repo != expected:
                         raise ValueError(f"Unexpected {app} image repository")
-                    refs.add(f"{repo}@{digest}")
+                    # An immutable pod spec also identifies the pullable manifest when
+                    # containerd reports its platform-specific configuration digest.
+                    refs.add(spec if "@sha256:" in spec else f"{repo}@{digest}")
         if len(refs) != 1:
             raise ValueError(f"Need one ready image release for {app}")
         result[app] = refs.pop()
