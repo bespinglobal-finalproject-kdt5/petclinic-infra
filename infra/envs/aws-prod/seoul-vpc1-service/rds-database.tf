@@ -8,10 +8,17 @@ resource "aws_db_parameter_group" "petclinic" {
     value = "1000"                       # 기준은 1000밀리초, 1초다.
   }
 
+  # 기존 운영 그룹에서 사용하던 논리 복제와 확장을 새 그룹에서도 유지한다.
   parameter {
-    name         = "shared_preload_libraries" # pgaudit 확장을 서버 시작 때 불러온다.
-    value        = "pgaudit"                  # 감사 확장만 로드한다.
-    apply_method = "pending-reboot"           # 정적 파라미터라 다음 재시작에 적용된다.
+    name         = "rds.logical_replication"
+    value        = "1"
+    apply_method = "pending-reboot"
+  }
+
+  parameter {
+    name         = "shared_preload_libraries"
+    value        = "pg_stat_statements,pg_tle,pgaudit"
+    apply_method = "pending-reboot"
   }
 
   parameter {
