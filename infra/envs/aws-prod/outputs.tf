@@ -64,6 +64,26 @@ output "management_instance_id" {
   value       = module.seoul_vpc2.management_instance_id
 }
 
+output "cloudtrail_arn" {
+  description = "Account management-event trail. Delivery is S3; CloudWatch Logs is unused."
+  value       = module.audit.cloudtrail_arn
+}
+
+output "cloudtrail_bucket_id" {
+  description = "S3 bucket for CloudTrail console and API audit logs."
+  value       = module.audit.cloudtrail_bucket_id
+}
+
+output "access_log_bucket_id" {
+  description = "S3 bucket for CloudFront and ALB access logs. Delivery is not enabled yet."
+  value       = module.audit.access_log_bucket_id
+}
+
+output "cw_archive_bucket_id" {
+  description = "S3 archive for EKS control-plane and RDS logs exported from CloudWatch Logs."
+  value       = module.audit.cw_archive_bucket_id
+}
+
 output "grafana_instance_id" {
   description = "Private Seoul Grafana EC2 target for Session Manager."
   value       = module.seoul_vpc2.grafana_instance_id
