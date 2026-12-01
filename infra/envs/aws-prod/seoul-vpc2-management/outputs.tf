@@ -21,6 +21,10 @@ output "management_instance_id" {
 output "grafana_instance_id" {
   value = module.server.grafana_instance_id
 }
+
+output "grafana_role_name" {
+  value = module.server.grafana_role_name
+}
 output "management_role_name" {
   value = module.server.management_role_name
 }

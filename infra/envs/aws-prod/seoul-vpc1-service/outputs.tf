@@ -34,3 +34,12 @@ output "rds_security_group_id" {
   description = "Security group ID attached to the PetClinic RDS instance."
   value       = aws_security_group.rds.id
 }
+
+output "existing_postgresql_log_group_names" {
+  description = "Existing exact-name matches for the root import on the first deployment."
+  value       = setintersection(data.aws_cloudwatch_log_groups.postgresql.log_group_names, [local.postgresql_log_group_name])
+}
+
+output "postgresql_log_group_name" {
+  value = aws_cloudwatch_log_group.postgresql.name
+}

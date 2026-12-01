@@ -25,3 +25,7 @@ output "management_private_ip" {
 output "grafana_instance_id" {
   value = aws_instance.grafana.id
 }
+
+output "grafana_role_name" {
+  value = aws_iam_role.grafana.name
+}

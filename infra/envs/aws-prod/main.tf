@@ -48,6 +48,13 @@ module "cloudfront" {
   serve_static_from_s3 = var.serve_static_from_s3
 }
 
+module "audit" {
+  source             = "./S3"                              # CloudTrail, 액세스 로그, CloudWatch 보관 버킷.
+  eks_log_group_name = module.eks.cluster_log_group_name   # EKS api·audit·authenticator 로그 그룹.
+  grafana_role_name  = module.seoul_vpc2.grafana_role_name # 관리 VPC Grafana EC2 역할.
+  rds_log_group_name = module.seoul_vpc1.postgresql_log_group_name
+}
+
 module "connectivity" {
   source                       = "./connectivity"
   management_vpc_id            = module.seoul_vpc2.management_vpc_id
