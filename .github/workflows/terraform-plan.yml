@@ -57,7 +57,7 @@ jobs:
         run: bash .github/scripts/terraform-plan-summary.sh infra/envs/aws-prod aws-plan.txt
 
       - name: Upload AWS plan result
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: terraform-plan-aws-${{ github.event.pull_request.number }}
           path: aws-plan.txt
@@ -107,7 +107,7 @@ jobs:
         run: bash .github/scripts/terraform-plan-summary.sh infra/envs/azure-dr azure-plan.txt
 
       - name: Upload Azure plan result
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: terraform-plan-azure-${{ github.event.pull_request.number }}
           path: azure-plan.txt
