@@ -32,7 +32,7 @@
 | `admin_principal_arns` | 필수 입력. 운영자가 관리할 IAM 사용자·역할 ARN 목록이다. 관리 EC2 역할은 루트가 자동으로 추가한다. |
 | `db_master_password` | RDS 마스터 계정의 비밀번호 입력. DB 모듈의 쓰기 전용 인수로 전달한다. |
 | `eks_alb_arn` | 내부 ALB의 ARN. 지정하면 해당 ALB용 HTTPS VPC Origin을 준비한다. 기본값은 `null`이다. |
-| `cloudfront_enabled` | 운영 루트의 기본값은 `true`다. `true`이면 CloudFront가 `eks_alb_arn`에 해당하는 내부 ALB로 요청을 전달한다. |
+| `cloudfront_enabled` | 운영 루트의 기본값은 `true`다. `true`이면 클러스터·Gateway 태그로 찾은 내부 ALB를 사용한다. |
 
 | 작업 | 루트 출력 |
 |---|---|
@@ -88,8 +88,4 @@ CloudFront 원본을 연결할 때는 서울 서비스 서브넷의 여유 IP, V
 
 계정의 state 버킷과 GitHub Actions Plan 역할을 먼저 준비한다. [AWS 계정 초기 설정](../../bootstrap/aws/README.md)
 
-EKS 내부 ALB의 ARN은 컨트롤러가 ALB를 재생성하면 바뀐다. CloudFront는 Terraform 입력 `eks_alb_arn`에 연결되어 있다. 현재 운영 값을 자동으로 다시 조회하는 워크플로는 없다.
-
-- EKS 담당자는 새 내부 ALB의 서비스 VPC, HTTPS 리스너, 정상 타깃을 확인하고 새 ARN을 전달한다. 운영 ALB를 교체할 예정이면 기존 ALB가 트래픽을 받는 동안 새 ALB를 준비한다.
-- 인프라 담당자는 로컬 운영 변수와 GitHub Environment의 `AWS_TF_VARS`에서 `eks_alb_arn`을 함께 갱신한다. 새 ALB용 VPC origin을 먼저 만들고 배포의 동적 경로를 새 origin으로 바꾸는 단계별 변경을 계획한다. 연결된 기존 VPC origin의 직접 수정에는 AWS의 연결 해제 절차가 필요하다. [AWS VPC origin 변경 절차](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-vpc-origins.html)
-- CloudFront 배포가 완료되고 운영 도메인의 API 조회가 정상인 것을 확인한 뒤 기존 origin과 ALB를 정리한다. 이전 ALB가 이미 사라진 경우에는 새 origin 배포가 끝날 때까지 API 요청이 실패할 수 있다.
+EKS 컨트롤러가 내부 ALB를 재생성하면 ARN도 바뀐다. 공개 모드에서 Terraform은 클러스터 이름과 `petclinic/petclinic-internal` Gateway 태그로 ALB를 다시 찾고 내부용·서울 서비스 VPC인지 검증한다. 이 조회는 plan/apply 시 실행된다. CloudFront에서 기존 VPC origin이 이미 연결돼 있다면 연결 해제와 새 origin 배포 순서가 필요하다. 장애 복구 워크플로가 이 순서와 API 검증을 실행한다. [AWS 운영 복구](../../../docs/aws-recovery.md)

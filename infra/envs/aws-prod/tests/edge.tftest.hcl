@@ -235,3 +235,28 @@ run "serve_serverless_spa_from_s3" {
     error_message = "Serverless SPA mode must serve default routes from private S3 via CloudFront Function while keeping both /petclinic/api/* and /petclinic/api on the internal ALB."
   }
 }
+
+run "recover_changed_gateway_arn" {
+  command = plan
+  module { source = "./cloudfront" }
+  variables {
+    cloudfront_enabled   = true
+    gateway_cluster_name = "petclinic-prod-eks"
+    eks_alb_arn          = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/old/0000000000000001"
+  }
+  override_data {
+    target          = data.aws_lb.eks[0]
+    override_during = plan
+    values = {
+      arn                = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/new/0000000000000002"
+      dns_name           = "internal-new.example.invalid"
+      internal           = true
+      load_balancer_type = "application"
+      vpc_id             = "vpc-00000000000000001"
+    }
+  }
+  assert {
+    condition     = one(aws_cloudfront_vpc_origin.eks[0].vpc_origin_endpoint_config).arn == data.aws_lb.eks[0].arn && data.aws_lb.eks[0].arn != var.eks_alb_arn
+    error_message = "Active traffic must use the live internal Gateway after its ARN changes."
+  }
+}

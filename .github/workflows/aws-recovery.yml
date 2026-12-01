@@ -1,0 +1,82 @@
+name: AWS production recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "checkpoint는 백업, preview는 복구점·기반 plan 검사, restore는 운영 복구"
+        type: choice
+        options: [preview, checkpoint, restore]
+        default: preview
+        required: true
+      checkpoint:
+        description: "완료된 복구점 ID 또는 latest (preview / restore)"
+        type: string
+        default: latest
+      owner_id:
+        description: "백업 전후 및 복구 후 대조할 기존 보호자 ID (checkpoint)"
+        type: string
+        default: "1"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: aws-production-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main'
+    environment: aws-recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: bespinglobal-finalproject-kdt5/kubernetes
+          ref: 4f34deebe8915ac5314def8cb9773084e17cae6e
+          path: kubernetes
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: "1.12.2"
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_RECOVERY_ROLE_ARN }}
+          aws-region: ap-northeast-2
+          allowed-account-ids: "723926525504"
+          role-duration-seconds: 18000
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.36.0
+      - name: Prepare recovery tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/recovery-tools"
+          "$RUNNER_TEMP/recovery-tools/bin/pip" install -r .github/recovery/requirements.txt
+          curl -fsSLo "$RUNNER_TEMP/rds-ca.pem" https://truststore.pki.rds.amazonaws.com/ap-northeast-2/ap-northeast-2-bundle.pem
+          echo "RDS_CA_BUNDLE=$RUNNER_TEMP/rds-ca.pem" >> "$GITHUB_ENV"
+          command -v helm
+          command -v kubectl
+          if ! command -v session-manager-plugin >/dev/null; then
+            curl -fsSLo "$RUNNER_TEMP/session-manager.deb" https://s3.amazonaws.com/session-manager-downloads/plugin/latest/ubuntu_64bit/session-manager-plugin.deb
+            sudo dpkg -i "$RUNNER_TEMP/session-manager.deb"
+          fi
+      - name: Run selected operation
+        env:
+          OPERATION: ${{ inputs.operation }}
+          CHECKPOINT: ${{ inputs.checkpoint }}
+          OWNER_ID: ${{ inputs.owner_id }}
+          RECOVERY_BUCKET: ${{ vars.AWS_RECOVERY_BUCKET }}
+          STATE_BUCKET: ${{ vars.AWS_TF_STATE_BUCKET }}
+          AWS_TF_VARS: ${{ secrets.AWS_TF_VARS }}
+          RDS_MASTER_PASSWORD: ${{ secrets.RDS_MASTER_PASSWORD }}
+          GHCR_PULL_CONFIG: ${{ secrets.GHCR_PULL_CONFIG }}
+          WAS_DB_USERNAME: ${{ secrets.WAS_DB_USERNAME }}
+          WAS_DB_PASSWORD: ${{ secrets.WAS_DB_PASSWORD }}
+        run: '"$RUNNER_TEMP/recovery-tools/bin/python" .github/recovery/run.py'

@@ -44,6 +44,11 @@ resource "aws_cloudwatch_log_group" "postgresql" {
 
 resource "aws_db_instance" "petclinic" {
   # AWS 인스턴스 이름, DB 엔진, 인스턴스 크기
+  snapshot_identifier = var.restore_snapshot_identifier
+  lifecycle {
+    # The snapshot identifies the initial restore point, not desired ongoing data.
+    ignore_changes = [snapshot_identifier]
+  }
   identifier     = "petclinic-db"
   engine         = "postgres"
   engine_version = "16"

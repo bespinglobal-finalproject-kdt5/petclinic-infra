@@ -18,7 +18,7 @@ variable "cloudfront_enabled" {
   nullable    = false
 
   validation {
-    condition     = !var.cloudfront_enabled || var.eks_alb_arn != null
+    condition     = !var.cloudfront_enabled || var.eks_alb_arn != null || var.gateway_cluster_name != null
     error_message = "Set eks_alb_arn before enabling the CloudFront distribution."
   }
 }
@@ -39,6 +39,12 @@ variable "serve_spa_from_s3" {
 
 variable "eks_alb_arn" {
   description = "ARN of the EKS-managed internal ALB used to provision the CloudFront VPC origin."
+  type        = string
+  default     = null
+}
+
+variable "gateway_cluster_name" {
+  description = "Look up the active Gateway by controller tags when serving traffic; the ARN remains usable for offline staging."
   type        = string
   default     = null
 }

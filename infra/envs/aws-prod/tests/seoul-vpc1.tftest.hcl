@@ -125,3 +125,20 @@ run "service_network" {
     error_message = "The Azure DR NLB must forward TCP 5432 from the Azure NAT address to a PostgreSQL IP target across both zones."
   }
 }
+
+run "create_missing_database_from_checkpoint" {
+  command = plan
+  module { source = "./seoul-vpc1-service" }
+  variables {
+    availability_zones          = ["ap-northeast-2a", "ap-northeast-2c"]
+    environment                 = "prod"
+    azure_dr_nat_public_ip      = "192.0.2.17"
+    management_peer_id          = "pcx-00000000000000002"
+    management_host_cidr        = "10.20.0.19/32"
+    restore_snapshot_identifier = "arn:aws:rds:ap-northeast-2:123456789012:snapshot:pc-example"
+  }
+  assert {
+    condition     = aws_db_instance.petclinic.snapshot_identifier == var.restore_snapshot_identifier && aws_db_instance.petclinic.deletion_protection
+    error_message = "A restored database must use its checkpoint and preserve deletion protection."
+  }
+}

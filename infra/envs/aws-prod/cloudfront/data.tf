@@ -15,8 +15,12 @@ data "aws_cloudfront_cache_policy" "optimized" {
 }
 
 data "aws_lb" "eks" {
-  count = var.eks_alb_arn != null ? 1 : 0
-  arn   = var.eks_alb_arn
+  count = var.cloudfront_enabled || var.eks_alb_arn != null ? 1 : 0
+  arn   = var.cloudfront_enabled && var.gateway_cluster_name != null ? null : var.eks_alb_arn
+  tags = var.cloudfront_enabled && var.gateway_cluster_name != null ? {
+    "elbv2.k8s.aws/cluster"     = var.gateway_cluster_name
+    "gateway.k8s.aws.alb/stack" = "petclinic/petclinic-internal"
+  } : null
 
   lifecycle {
     postcondition {

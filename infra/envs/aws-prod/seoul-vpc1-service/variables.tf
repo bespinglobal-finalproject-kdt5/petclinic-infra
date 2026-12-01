@@ -32,3 +32,9 @@ variable "azure_dr_nat_public_ip" {
   description = "Static IPv4 address of the Azure DR NAT gateway."
   type        = string
 }
+
+variable "restore_snapshot_identifier" {
+  description = "Manual RDS snapshot ARN used only when creating a missing DB during recovery."
+  type        = string
+  default     = null
+}

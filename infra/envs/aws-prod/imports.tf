@@ -13,8 +13,9 @@ import {
 
 # 콘솔에서 CloudFront에 이미 연결한 Web ACL을 같은 ID로 인수한다.
 import {
-  to = module.cloudfront.aws_wafv2_web_acl.edge
-  id = "6585351e-6d4d-43a8-9191-ea132bbbcbbb/CreatedByCloudFront-39992858/CLOUDFRONT@us-east-1"
+  for_each = var.existing_waf_import_id == null ? toset([]) : toset([var.existing_waf_import_id])
+  to       = module.cloudfront.aws_wafv2_web_acl.edge
+  id       = each.key
 }
 
 # Adopt only the Lambda's exact log group. In an empty account Terraform creates it.
