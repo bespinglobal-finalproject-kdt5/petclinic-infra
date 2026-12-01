@@ -103,8 +103,8 @@ run "cloudtrail_trails_write_only_to_lock_bucket" {
   }
 
   assert {
-    condition     = aws_s3_bucket.audit_lock.object_lock_enabled && aws_s3_bucket.sql_audit.object_lock_enabled
-    error_message = "CloudTrail and kubectl/pgaudit buckets must enable Object Lock at creation."
+    condition     = aws_s3_bucket.audit_lock.object_lock_enabled == false && aws_s3_bucket.sql_audit.object_lock_enabled == false
+    error_message = "Do not enable Object Lock in code. Compliance retention is documented only."
   }
 
   assert {

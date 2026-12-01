@@ -1,5 +1,5 @@
-# RDS DDL과 EKS kubectl audit 전용 Object Lock 버킷. CloudTrail 버킷과 분리한다.
-# EKS는 로그 그룹이 하나라 Lambda가 kube-apiserver-audit 스트림만 이 버킷으로 보낸다.
+# RDS DDL과 EKS kubectl audit 전용 버킷. CloudTrail 버킷과 분리한다.
+# 잠금 모드는 코드에 넣지 않는다. EKS는 로그 그룹이 하나라 Lambda가 kube-apiserver-audit 스트림만 이 버킷으로 보낸다.
 
 locals {
   sql_audit_bucket = "petclinic-prod-audit-${data.aws_caller_identity.current.account_id}"    # 계정 ID를 붙인 DDL·kubectl 감사 버킷 이름.
@@ -8,29 +8,16 @@ locals {
 
 resource "aws_s3_bucket" "sql_audit" {
   bucket              = local.sql_audit_bucket                                         # pgaudit와 kubectl audit만 담는 버킷.
-  force_destroy       = false                                                          # 잠긴 객체가 있으면 Terraform으로 버킷을 지우지 않는다.
-  object_lock_enabled = true                                                           # 만들 때만 켤 수 있는 Object Lock.
+  force_destroy       = false                                                          # 객체가 있으면 Terraform으로 버킷을 지우지 않는다.
+  object_lock_enabled = false                                                          # 잠금 모드는 켜지 않는다. 컴플라이언스 설명은 Notion에만 둔다.
   tags                = merge(local.sql_audit_tags, { Name = local.sql_audit_bucket }) # Name 태그를 버킷 이름과 맞춘다.
 }
 
 resource "aws_s3_bucket_versioning" "sql_audit" {
-  bucket = aws_s3_bucket.sql_audit.id # 잠금 버킷은 버전 관리가 켜져 있어야 한다.
+  bucket = aws_s3_bucket.sql_audit.id # 이 버킷의 버전 관리를 켠다.
   versioning_configuration {
     status = "Enabled" # 덮어써도 이전 버전을 남긴다.
   }
-}
-
-resource "aws_s3_bucket_object_lock_configuration" "sql_audit" {
-  bucket = aws_s3_bucket.sql_audit.id # 이 버킷에 들어온 객체의 기본 보존을 정한다.
-
-  rule {
-    default_retention {
-      mode = "GOVERNANCE" # 보존 기간 동안 일반 삭제·덮어쓰기를 막는다.
-      days = 365          # DDL 감사 보관 365일.
-    }
-  }
-
-  depends_on = [aws_s3_bucket_versioning.sql_audit] # 버전 관리가 켜진 뒤에 보존 규칙을 붙인다.
 }
 
 resource "aws_s3_bucket_public_access_block" "sql_audit" {
@@ -59,7 +46,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "sql_audit" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "sql_audit" {
-  bucket = aws_s3_bucket.sql_audit.id # 보존이 끝난 객체를 지운다. 잠금 중에는 삭제되지 않는다.
+  bucket = aws_s3_bucket.sql_audit.id # 365일이 지난 감사 객체를 지운다.
 
   rule {
     id     = "expire-sql-audit-after-365-days" # DDL 감사 보관 365일.

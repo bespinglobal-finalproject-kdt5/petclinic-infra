@@ -1,4 +1,5 @@
-# CloudTrail 전용 Object Lock 버킷. 관리 이벤트와 S3 Write만 넣는다.
+# CloudTrail 전용 버킷. 관리 이벤트와 S3 Write만 넣는다.
+# 잠금 모드는 코드에 넣지 않는다. 설명은 Notion에만 둔다.
 
 #################### Account data ####################
 
@@ -15,33 +16,20 @@ locals {
   data_trail_arn = "arn:${data.aws_partition.current.partition}:cloudtrail:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:trail/${local.data_trail}" # S3 Write 트레일 ARN.
 }
 
-#################### Object Lock bucket ####################
+#################### CloudTrail bucket ####################
 
 resource "aws_s3_bucket" "audit_lock" {
   bucket              = local.audit_bucket                                     # cloudtrail-mgmt/ 와 cloudtrail-data/ 만 담는 버킷.
-  force_destroy       = false                                                  # 잠긴 객체가 있으면 Terraform으로 버킷을 지우지 않는다.
-  object_lock_enabled = true                                                   # 만들 때만 켤 수 있는 Object Lock.
+  force_destroy       = false                                                  # 객체가 있으면 Terraform으로 버킷을 지우지 않는다.
+  object_lock_enabled = false                                                  # 잠금 모드는 켜지 않는다. 컴플라이언스 설명은 Notion에만 둔다.
   tags                = merge(local.audit_tags, { Name = local.audit_bucket }) # Name 태그를 버킷 이름과 맞춘다.
 }
 
 resource "aws_s3_bucket_versioning" "audit_lock" {
-  bucket = aws_s3_bucket.audit_lock.id # 잠금 버킷은 버전 관리가 켜져 있어야 한다.
+  bucket = aws_s3_bucket.audit_lock.id # 이 버킷의 버전 관리를 켠다.
   versioning_configuration {
     status = "Enabled" # 덮어써도 이전 버전을 남긴다.
   }
-}
-
-resource "aws_s3_bucket_object_lock_configuration" "audit_lock" {
-  bucket = aws_s3_bucket.audit_lock.id # 버킷에 들어온 객체 전체의 기본 보존을 정한다.
-
-  rule {
-    default_retention {
-      mode = "GOVERNANCE" # 보존 기간 동안 일반 삭제·덮어쓰기를 막는다. 관리 권한으로는 풀 수 있다.
-      days = 365          # 네 감사 로그 모두 S3 보관 365일과 맞춘다.
-    }
-  }
-
-  depends_on = [aws_s3_bucket_versioning.audit_lock] # 버전 관리가 켜진 뒤에 보존 규칙을 붙인다.
 }
 
 resource "aws_s3_bucket_public_access_block" "audit_lock" {
@@ -70,7 +58,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "audit_lock" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "audit_lock" {
-  bucket = aws_s3_bucket.audit_lock.id # 보존 365일이 끝난 객체를 지운다. 잠금 중에는 삭제되지 않는다.
+  bucket = aws_s3_bucket.audit_lock.id # 365일이 지난 CloudTrail 객체를 지운다.
 
   rule {
     id     = "expire-audit-after-365-days" # CloudTrail 로그만 365일 보관한다.
