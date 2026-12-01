@@ -97,7 +97,11 @@ run "cloudtrail_trails_write_only_to_lock_bucket" {
       aws_cloudtrail.s3_write.name == "petclinic-prod-s3-write-events" &&
       aws_cloudtrail.s3_write.s3_key_prefix == "cloudtrail-data" &&
       aws_cloudtrail.s3_write.enable_log_file_validation &&
-      !aws_cloudtrail.s3_write.include_global_service_events
+      aws_cloudtrail.s3_write.is_multi_region_trail &&
+      aws_cloudtrail.s3_write.include_global_service_events &&
+      anytrue([for f in one(aws_cloudtrail.s3_write.advanced_event_selector).field_selector :
+        f.field == "eventCategory" && contains(coalesce(f.equals, toset([])), "Data")
+      ])
     )
     error_message = "S3 object writes must use a separate trail and the cloudtrail-data prefix."
   }
