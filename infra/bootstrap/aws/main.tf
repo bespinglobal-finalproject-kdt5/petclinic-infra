@@ -77,30 +77,6 @@ resource "aws_iam_role_policy_attachment" "view_only" {
   policy_arn = "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
 }
 
-locals {
-  # Keep existing IAM policy names so production can adopt each policy in place.
-  plan_policies = toset([
-    for filename in fileset("${path.module}/policies", "*.json.tftpl") :
-    trimsuffix(filename, ".json.tftpl")
-    if filename != "PetClinicPlanReadDistribution.json.tftpl" || var.distribution_id != null
-  ])
-}
-
-resource "aws_iam_role_policy" "plan" {
-  for_each = local.plan_policies
-  name     = each.key
-  role     = aws_iam_role.plan.name
-  policy = templatefile("${path.module}/policies/${each.key}.json.tftpl", {
-    account_id      = var.aws_account_id
-    region          = var.aws_region
-    state_bucket    = aws_s3_bucket.state.id
-    state_key       = "petclinic/aws-prod/terraform.tfstate"
-    distribution_id = var.distribution_id
-    static_bucket   = var.static_bucket_name
-    web_acl_name    = var.web_acl_name
-  })
-}
-
 output "aws_role_to_assume" {
   value = aws_iam_role.plan.arn
 }
