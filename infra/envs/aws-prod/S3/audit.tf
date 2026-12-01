@@ -168,7 +168,7 @@ resource "aws_cloudtrail" "s3_write" {
   s3_key_prefix                 = "cloudtrail-data"           # S3 Write 접두.
   enable_logging                = true                        # 트레일 기록을 켠다.
   enable_log_file_validation    = true                        # 로그 파일 변조 검증을 켠다.
-  include_global_service_events = false                       # 데이터 이벤트 트레일에 글로벌 관리 이벤트를 넣지 않는다.
+  include_global_service_events = true                        # 다중 리전 트레일의 필수 옵션. 실제 수집은 아래 Data 선택자로 제한한다.
   is_multi_region_trail         = true                        # 모든 리전의 S3 Write를 모은다.
   is_organization_trail         = false                       # Organizations 전체 트레일은 쓰지 않는다.
   recursive_logging             = false                       # 이 버킷에 쓰는 동작을 다시 기록하지 않는다.
