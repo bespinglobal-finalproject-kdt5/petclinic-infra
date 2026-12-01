@@ -159,11 +159,26 @@ data "archive_file" "eks_split" {
   output_path = "${path.module}/functions/eks_log_split.zip"
 }
 
+locals {
+  log_split_function_name = "petclinic-prod-eks-log-split"
+  log_split_group_name    = "/aws/lambda/${local.log_split_function_name}"
+}
+
+data "aws_cloudwatch_log_groups" "log_split" {
+  log_group_name_prefix = local.log_split_group_name
+}
+
+resource "aws_cloudwatch_log_group" "log_split" {
+  name              = local.log_split_group_name
+  retention_in_days = 7
+}
+
 resource "aws_lambda_function" "eks_split" {
-  function_name    = "petclinic-prod-eks-log-split" # EKS 로그 그룹 구독이 호출하는 함수.
-  role             = aws_iam_role.eks_split.arn     # Firehose에 넣을 역할.
-  runtime          = "python3.12"                   # 배포 패키지의 파이썬.
-  handler          = "eks_log_split.handler"        # 파일명.함수명.
+  depends_on       = [aws_cloudwatch_log_group.log_split]
+  function_name    = local.log_split_function_name # EKS 로그 그룹 구독이 호출하는 함수.
+  role             = aws_iam_role.eks_split.arn    # Firehose에 넣을 역할.
+  runtime          = "python3.12"                  # 배포 패키지의 파이썬.
+  handler          = "eks_log_split.handler"       # 파일명.함수명.
   filename         = data.archive_file.eks_split.output_path
   source_code_hash = data.archive_file.eks_split.output_base64sha256 # 코드가 바뀌면 함수를 갱신한다.
   timeout          = 60                                              # 구독 묶음 하나를 처리할 시간.

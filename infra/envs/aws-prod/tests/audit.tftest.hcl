@@ -13,6 +13,21 @@ run "cloudtrail_trails_write_only_to_lock_bucket" {
   }
 
   override_data {
+    target = data.aws_cloudwatch_log_groups.log_split
+    values = {
+      log_group_names = ["/aws/lambda/petclinic-prod-eks-log-split", "/aws/lambda/petclinic-prod-eks-log-split-old"]
+    }
+  }
+
+  assert {
+    condition = (
+      output.existing_log_split_group_names == toset(["/aws/lambda/petclinic-prod-eks-log-split"]) &&
+      aws_cloudwatch_log_group.log_split.retention_in_days == 7
+    )
+    error_message = "Adopt only the current Lambda's log group and retain seven days."
+  }
+
+  override_data {
     target = data.aws_caller_identity.current
     values = { account_id = "123456789012" }
   }

@@ -1,0 +1,71 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadCloudFrontPoliciesAndOriginAccessControl",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetCachePolicy",
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:GetOriginRequestPolicy"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadSeoulLoadBalancerSettings",
+      "Effect": "Allow",
+      "Action": [
+        "elasticloadbalancing:DescribeTags",
+        "elasticloadbalancing:DescribeTargetGroupAttributes"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "${region}"
+        }
+      }
+    },
+    {
+      "Sid": "ReadPetClinicRolesAndPolicies",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetPolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::${account_id}:role/petclinic-*",
+        "arn:aws:iam::${account_id}:policy/petclinic-*"
+      ]
+    },
+    {
+      "Sid": "ReadPetClinicDatabaseTags",
+      "Effect": "Allow",
+      "Action": "rds:ListTagsForResource",
+      "Resource": [
+        "arn:aws:rds:${region}:${account_id}:db:petclinic-db",
+        "arn:aws:rds:${region}:${account_id}:subgrp:db-subnet-group"
+      ]
+    },
+    {
+      "Sid": "ReadStaticBucketPolicy",
+      "Effect": "Allow",
+      "Action": "s3:GetBucketPolicy",
+      "Resource": "arn:aws:s3:::${static_bucket}"
+    },
+    {
+      "Sid": "ReadCloudFrontWebACL",
+      "Effect": "Allow",
+      "Action": "wafv2:GetWebACL",
+      "Resource": "arn:aws:wafv2:us-east-1:${account_id}:global/webacl/${web_acl_name}/*"
+    },
+    {
+      "Sid": "ReadPetClinicSpaFunction",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:DescribeFunction",
+        "cloudfront:GetFunction"
+      ],
+      "Resource": "arn:aws:cloudfront::${account_id}:function/petclinic-prod-spa-rewrite"
+    }
+  ]
+}
