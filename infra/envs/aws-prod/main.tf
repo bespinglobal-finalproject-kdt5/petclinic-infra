@@ -12,8 +12,9 @@ module "seoul_vpc1" {
   management_peer_id   = module.connectivity.peering_connection_id
   management_host_cidr = local.management_host_cidr
 
-  azure_dr_nat_public_ip = local.azure_dr_nat_public_ip
-  db_master_password     = var.db_master_password
+  azure_dr_nat_public_ip      = local.azure_dr_nat_public_ip
+  db_master_password          = var.db_master_password
+  restore_snapshot_identifier = var.restore_snapshot_identifier
 }
 
 module "seoul_vpc2" {
@@ -44,6 +45,7 @@ module "cloudfront" {
   domain               = local.domain
   vpc_id               = module.seoul_vpc1.service_vpc_id
   eks_alb_arn          = var.eks_alb_arn
+  gateway_cluster_name = var.cluster_name
   cloudfront_enabled   = var.cloudfront_enabled
   serve_static_from_s3 = var.serve_static_from_s3
   # [추가] Step 1 업로드 완료 후 true로 전환

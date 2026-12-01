@@ -57,6 +57,7 @@ GitHub Actions는 `main` 대상 PR에서 Terraform 포맷·유효성·mock 테�
 
 | 작업 | 문서 |
 |---|---|
+| AWS 장애 후 환경·진료 데이터 복구 | [Run workflow 운영 가이드](docs/aws-recovery.md) · [복구 워크플로](.github/workflows/aws-recovery.yml) |
 | AWS 모듈 찾기, EKS·DB 담당자에게 서브넷 전달, CloudFront 연결 | [AWS 운영 가이드](infra/envs/aws-prod/README.md) |
 | 빌드 서버 또는 관리 서버에 SSM으로 접속 | [서울 VPC 2 서버 및 접속 명령](infra/envs/aws-prod/seoul-vpc2-management/README.md) |
 | CIDR·라우팅·태그 확인 | [서브넷과 EKS 연결 규칙](infra/envs/aws-prod/SUBNET-RULES.md) · [서비스 VPC를 /22로 정한 근거](infra/NETWORK.md#cidr-선정-근거) · [공통 태그](infra/TAGS.md) |

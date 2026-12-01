@@ -115,3 +115,15 @@ variable "addon_versions" {
     error_message = "Supply all four compatible addon versions."
   }
 }
+
+variable "restore_snapshot_identifier" {
+  description = "Manual RDS snapshot ARN used only when creating a missing DB during recovery."
+  type        = string
+  default     = null
+}
+
+variable "existing_waf_import_id" {
+  description = "Existing production ACL to adopt. Use null when the recovery account has lost the ACL."
+  type        = string
+  default     = "6585351e-6d4d-43a8-9191-ea132bbbcbbb/CreatedByCloudFront-39992858/CLOUDFRONT@us-east-1"
+}
