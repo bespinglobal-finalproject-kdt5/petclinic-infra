@@ -1,7 +1,7 @@
 resource "aws_db_parameter_group" "petclinic" {
   name        = "petclinic-prod-postgres16" # PostgreSQL 16 인스턴스에 붙일 파라미터 그룹 이름.
   family      = "postgres16"                # 엔진 16용 파라미터 패밀리.
-  description = "슬로우 쿼리 1초와 pgaudit DDL·권한 변경을 postgresql 로그에 남긴다."
+  description = "Log slow queries over one second and audit DDL and role changes."
 
   parameter {
     name  = "log_min_duration_statement" # 이 시간 이상 걸린 쿼리를 duration 줄로 남긴다.
@@ -21,9 +21,18 @@ resource "aws_db_parameter_group" "petclinic" {
   }
 }
 
+locals {
+  postgresql_log_group_name = "/aws/rds/instance/petclinic-db/postgresql"
+}
+
+# RDS 로그 내보내기가 이미 만든 그룹도 첫 Terraform 배포에서 인계받는다.
+data "aws_cloudwatch_log_groups" "postgresql" {
+  log_group_name_prefix = local.postgresql_log_group_name
+}
+
 resource "aws_cloudwatch_log_group" "postgresql" {
-  name              = "/aws/rds/instance/petclinic-db/postgresql" # RDS postgresql 내보내기 로그 그룹 이름.
-  retention_in_days = 7                                           # CloudWatch에는 7일만 둔다. S3 복사는 바로 올라가고 90일 보관한다.
+  name              = local.postgresql_log_group_name # RDS postgresql 내보내기 로그 그룹 이름.
+  retention_in_days = 7                               # CloudWatch에는 7일만 둔다. S3 복사는 바로 올라가고 90일 보관한다.
 }
 
 resource "aws_db_instance" "petclinic" {

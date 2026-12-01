@@ -51,7 +51,7 @@ module "audit" {
   source             = "./S3"                              # CloudTrail, 액세스 로그, CloudWatch 보관 버킷.
   eks_log_group_name = module.eks.cluster_log_group_name   # EKS api·audit·authenticator 로그 그룹.
   grafana_role_name  = module.seoul_vpc2.grafana_role_name # 관리 VPC Grafana EC2 역할.
-  depends_on         = [module.seoul_vpc1]                 # RDS가 postgresql 로그 그룹을 만든 뒤에 구독을 건다.
+  rds_log_group_name = module.seoul_vpc1.postgresql_log_group_name
 }
 
 module "connectivity" {

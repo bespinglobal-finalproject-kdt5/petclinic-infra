@@ -15,6 +15,18 @@ run "service_network" {
     management_host_cidr   = "10.20.0.19/32"
   }
 
+  override_data {
+    target = data.aws_cloudwatch_log_groups.postgresql
+    values = {
+      log_group_names = ["/aws/rds/instance/petclinic-db/postgresql", "/aws/rds/instance/petclinic-db/postgresql-old"]
+    }
+  }
+
+  assert {
+    condition     = output.existing_postgresql_log_group_names == toset([output.postgresql_log_group_name])
+    error_message = "Only import the exact PostgreSQL log group, even when a similarly named group exists."
+  }
+
   assert {
     condition     = aws_vpc.service.cidr_block == "10.10.0.0/22" && aws_vpc.service.enable_dns_support && aws_vpc.service.enable_dns_hostnames
     error_message = "Unexpected Seoul service VPC CIDR or DNS configuration."
