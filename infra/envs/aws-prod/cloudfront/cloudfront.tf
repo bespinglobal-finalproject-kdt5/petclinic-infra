@@ -71,15 +71,19 @@ resource "aws_cloudfront_distribution" "edge" {
     }
   }
 
-  # [유지] 백엔드 API 경로만 Internal ALB -> EKS was 파드(9966)로 전달
-  ordered_cache_behavior {
-    path_pattern             = "/petclinic/api/*"
-    target_origin_id         = local.alb_origin_id
-    allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
-    cached_methods           = ["GET", "HEAD"]
-    cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
-    origin_request_policy_id = var.cloudfront_enabled ? data.aws_cloudfront_origin_request_policy.api.id : data.aws_cloudfront_origin_request_policy.except_host.id
-    viewer_protocol_policy   = "https-only"
+  # [수정] 백엔드 API 경로(/petclinic/api/* 및 끝 슬래시 없는 /petclinic/api 정확 일치)를 모두 Internal ALB -> EKS was 파드(9966)로 전달
+  # 주의: /petclinic/api/* 만 두면 /petclinic/api 가 default_cache_behavior(S3 + spa_rewrite)로 빠져 index.html을 반환하는 버그 발생
+  dynamic "ordered_cache_behavior" {
+    for_each = ["/petclinic/api/*", "/petclinic/api"]
+    content {
+      path_pattern             = ordered_cache_behavior.value
+      target_origin_id         = local.alb_origin_id
+      allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods           = ["GET", "HEAD"]
+      cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
+      origin_request_policy_id = var.cloudfront_enabled ? data.aws_cloudfront_origin_request_policy.api.id : data.aws_cloudfront_origin_request_policy.except_host.id
+      viewer_protocol_policy   = "https-only"
+    }
   }
 
   # [변경] 서버리스 SPA 모드(serve_spa_from_s3 = true)에서는 default_cache_behavior가 이미 S3 + CachingOptimized이므로

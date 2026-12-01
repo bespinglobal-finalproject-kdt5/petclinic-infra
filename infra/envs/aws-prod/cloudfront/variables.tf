@@ -33,7 +33,7 @@ variable "serve_static_from_s3" {
 variable "serve_spa_from_s3" {
   description = "Serve the Angular SPA entry (index.html and client routes) from S3 via CloudFront Function instead of the EKS web pods."
   type        = bool
-  default     = true
+  default     = false
   nullable    = false
 }
 

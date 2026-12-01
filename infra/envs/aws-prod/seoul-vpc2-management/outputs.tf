@@ -15,6 +15,10 @@ output "build_instance_id" {
   value = module.server.build_instance_id
 }
 
+output "build_role_name" {
+  value = module.server.build_role_name
+}
+
 output "management_instance_id" {
   value = module.server.management_instance_id
 }

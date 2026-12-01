@@ -10,6 +10,11 @@ resource "aws_cloudfront_function" "spa_rewrite" {
       var request = event.request;
       var uri = request.uri;
 
+      // 0. API 경로(/petclinic/api 및 /petclinic/api/*)는 절대 /index.html로 치환하지 않음 (이중 안전장치)
+      if (uri === '/petclinic/api' || uri.startsWith('/petclinic/api/')) {
+        return request;
+      }
+
       // 1. 루트(/) 또는 슬래시 없는 /petclinic 요청은 엣지에서 /petclinic/으로 즉시 302 리다이렉트
       //    -> Angular <base href="/petclinic">과 URL/캐시 키를 하나로 통일
       if (uri === '/' || uri === '/petclinic') {

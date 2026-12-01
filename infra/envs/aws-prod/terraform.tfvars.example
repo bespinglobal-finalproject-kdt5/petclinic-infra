@@ -22,6 +22,8 @@ eks_alb_arn = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbala
 cloudfront_enabled = true
 # Production serves verified web release assets from S3. Use false for an empty bucket or rollback.
 serve_static_from_s3 = true
+# Set true only after index.html and all release assets from petclinic-web:v1 are uploaded to S3.
+serve_spa_from_s3 = false
 
 # Grafana login (admin). Copy to local terraform.tfvars only; do not commit the real value.
 grafana_admin_password = "change-me"

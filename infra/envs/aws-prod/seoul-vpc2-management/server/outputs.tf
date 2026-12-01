@@ -2,6 +2,10 @@ output "build_instance_id" {
   value = aws_instance.build.id
 }
 
+output "build_role_name" {
+  value = aws_iam_role.build.name
+}
+
 output "management_instance_id" {
   value = aws_instance.management.id
 }
