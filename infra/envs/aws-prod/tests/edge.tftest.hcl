@@ -112,8 +112,8 @@ run "external_eks_origin" {
       output.static_bucket_name == "petclinic-prod-static" &&
       one(aws_cloudfront_distribution.edge.origin).origin_id == "internal-alb" &&
       aws_cloudfront_distribution.edge.default_cache_behavior[0].target_origin_id == "internal-alb" &&
-      one(aws_cloudfront_distribution.edge.ordered_cache_behavior).path_pattern == "/petclinic/api/*" &&
-      one(aws_cloudfront_distribution.edge.ordered_cache_behavior).target_origin_id == "internal-alb"
+      [for b in aws_cloudfront_distribution.edge.ordered_cache_behavior : b.path_pattern] == ["/petclinic/api/*", "/petclinic/api"] &&
+      alltrue([for b in aws_cloudfront_distribution.edge.ordered_cache_behavior : b.target_origin_id == "internal-alb"])
     )
     error_message = "Provision the static bucket first and keep all traffic on the ALB until cutover."
   }
@@ -172,8 +172,8 @@ run "serve_uploaded_static_assets" {
   assert {
     condition = (
       aws_cloudfront_distribution.edge.default_cache_behavior[0].target_origin_id == "internal-alb" &&
-      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].path_pattern == "/petclinic/api/*" &&
-      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].target_origin_id == "internal-alb" &&
+      [for b in slice(aws_cloudfront_distribution.edge.ordered_cache_behavior, 0, 2) : b.path_pattern] == ["/petclinic/api/*", "/petclinic/api"] &&
+      alltrue([for b in slice(aws_cloudfront_distribution.edge.ordered_cache_behavior, 0, 2) : b.target_origin_id == "internal-alb"]) &&
       length(aws_cloudfront_distribution.edge.origin) == 2 &&
       one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "s3-static"]).domain_name == aws_s3_bucket.static.bucket_regional_domain_name &&
       one([for o in aws_cloudfront_distribution.edge.origin : o if o.origin_id == "s3-static"]).origin_access_control_id == aws_cloudfront_origin_access_control.static.id &&
@@ -186,10 +186,10 @@ run "serve_uploaded_static_assets" {
       aws_s3_bucket_public_access_block.static.restrict_public_buckets &&
       aws_s3_bucket_versioning.static.versioning_configuration[0].status == "Enabled" &&
       output.static_bucket_name == "petclinic-prod-static" &&
-      length(aws_cloudfront_distribution.edge.ordered_cache_behavior) == 6 &&
-      [for b in slice(aws_cloudfront_distribution.edge.ordered_cache_behavior, 1, 6) : b.path_pattern] == ["/assets/*", "/media/*", "/*.js", "/*.css", "/favicon.ico"] &&
+      length(aws_cloudfront_distribution.edge.ordered_cache_behavior) == 7 &&
+      [for b in slice(aws_cloudfront_distribution.edge.ordered_cache_behavior, 2, 7) : b.path_pattern] == ["/assets/*", "/media/*", "/*.js", "/*.css", "/favicon.ico"] &&
       data.aws_cloudfront_cache_policy.optimized.name == "Managed-CachingOptimized" &&
-      alltrue([for b in slice(aws_cloudfront_distribution.edge.ordered_cache_behavior, 1, 6) :
+      alltrue([for b in slice(aws_cloudfront_distribution.edge.ordered_cache_behavior, 2, 7) :
         b.target_origin_id == "s3-static" &&
         b.viewer_protocol_policy == "redirect-to-https" &&
         b.cache_policy_id == data.aws_cloudfront_cache_policy.optimized.id &&
@@ -198,6 +198,40 @@ run "serve_uploaded_static_assets" {
         !contains(b.allowed_methods, "POST")
       ])
     )
-    error_message = "Static asset paths must route after the API rule to the private S3 OAC origin with CachingOptimized and without forwarding the viewer Host header."
+    error_message = "Static asset paths must route after the API rules to the private S3 OAC origin with CachingOptimized and without forwarding the viewer Host header."
+  }
+}
+
+run "serve_serverless_spa_from_s3" {
+  command = plan
+  module { source = "./cloudfront" }
+
+  variables {
+    cloudfront_enabled   = true
+    eks_alb_arn          = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/eks/0123456789abcdef"
+    serve_static_from_s3 = true
+    serve_spa_from_s3    = true
+  }
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.edge.default_root_object == "index.html" &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].target_origin_id == "s3-static" &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].origin_request_policy_id == null &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].cache_policy_id == data.aws_cloudfront_cache_policy.optimized.id &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].compress &&
+      length(aws_cloudfront_distribution.edge.default_cache_behavior[0].function_association) == 1 &&
+      one(aws_cloudfront_distribution.edge.default_cache_behavior[0].function_association).event_type == "viewer-request" &&
+      length(aws_cloudfront_distribution.edge.ordered_cache_behavior) == 2 &&
+      [for b in aws_cloudfront_distribution.edge.ordered_cache_behavior : b.path_pattern] == ["/petclinic/api/*", "/petclinic/api"] &&
+      alltrue([for b in aws_cloudfront_distribution.edge.ordered_cache_behavior :
+        b.target_origin_id == "internal-alb" &&
+        b.viewer_protocol_policy == "https-only" &&
+        b.cache_policy_id == data.aws_cloudfront_cache_policy.disabled.id &&
+        b.origin_request_policy_id == data.aws_cloudfront_origin_request_policy.api.id &&
+        contains(b.allowed_methods, "POST")
+      ])
+    )
+    error_message = "Serverless SPA mode must serve default routes from private S3 via CloudFront Function while keeping both /petclinic/api/* and /petclinic/api on the internal ALB."
   }
 }

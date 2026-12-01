@@ -46,6 +46,8 @@ module "cloudfront" {
   eks_alb_arn          = var.eks_alb_arn
   cloudfront_enabled   = var.cloudfront_enabled
   serve_static_from_s3 = var.serve_static_from_s3
+  # [추가] Step 1 업로드 완료 후 true로 전환
+  serve_spa_from_s3 = var.serve_spa_from_s3
 }
 
 module "audit" {
