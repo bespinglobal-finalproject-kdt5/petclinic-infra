@@ -43,7 +43,7 @@ jobs:
         run: terraform -chdir=infra/envs/azure-dr test -no-color
 
       - name: Run TFLint
-        uses: terraform-linters/setup-tflint@v4
+        uses: terraform-linters/setup-tflint@v6
         with:
           tflint_version: v0.59.1
 
