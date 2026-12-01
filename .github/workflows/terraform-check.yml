@@ -48,6 +48,8 @@ jobs:
           tflint_version: v0.59.1
 
       - name: Initialize TFLint plugins
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: tflint --init
 
       - name: Run TFLint
