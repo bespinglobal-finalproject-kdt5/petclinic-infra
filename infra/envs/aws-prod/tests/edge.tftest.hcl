@@ -201,3 +201,31 @@ run "serve_uploaded_static_assets" {
     error_message = "Static asset paths must route after the API rule to the private S3 OAC origin with CachingOptimized and without forwarding the viewer Host header."
   }
 }
+
+run "serve_serverless_spa_from_s3" {
+  command = plan
+  module { source = "./cloudfront" }
+
+  variables {
+    cloudfront_enabled   = true
+    eks_alb_arn          = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/eks/0123456789abcdef"
+    serve_static_from_s3 = true
+    serve_spa_from_s3    = true
+  }
+
+  assert {
+    condition = (
+      aws_cloudfront_distribution.edge.default_root_object == "index.html" &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].target_origin_id == "s3-static" &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].origin_request_policy_id == null &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].cache_policy_id == data.aws_cloudfront_cache_policy.optimized.id &&
+      aws_cloudfront_distribution.edge.default_cache_behavior[0].compress &&
+      length(aws_cloudfront_distribution.edge.default_cache_behavior[0].function_association) == 1 &&
+      one(aws_cloudfront_distribution.edge.default_cache_behavior[0].function_association).event_type == "viewer-request" &&
+      length(aws_cloudfront_distribution.edge.ordered_cache_behavior) == 1 &&
+      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].path_pattern == "/petclinic/api/*" &&
+      aws_cloudfront_distribution.edge.ordered_cache_behavior[0].target_origin_id == "internal-alb"
+    )
+    error_message = "Serverless SPA mode must serve default routes from private S3 via CloudFront Function while keeping /petclinic/api/* on the internal ALB."
+  }
+}
