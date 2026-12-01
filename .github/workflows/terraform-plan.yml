@@ -25,8 +25,7 @@ concurrency:
 jobs:
   plan-aws:
     name: AWS Terraform Plan
-    if: ${{ false }}
-    # 추후에 바꿀 예정 : github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     environment: terraform-plan
 
@@ -66,8 +65,7 @@ jobs:
 
   plan-azure:
     name: Azure DR Terraform Plan
-    if: ${{ false }}
-    # github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     environment: terraform-plan
 

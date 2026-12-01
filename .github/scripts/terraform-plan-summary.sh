@@ -33,8 +33,12 @@ case "$status" in
       if ((.range.filename // "") | endswith("ci.tfvars")) then
         "Check tfvars syntax or value at line \(.range.start.line)."
       elif (.summary | test("required variable"; "i")) then "Missing required input variable."
-      elif ((.summary + " " + .detail) | test("AccessDenied|not authorized|AuthorizationFailed"; "i"))
-        then "Cloud provider or backend denied access."
+      elif ((.summary + " " + .detail) | test("AccessDenied|not authorized|AuthorizationFailed|UnauthorizedOperation"; "i")) then
+        # Report only an AWS IAM action, never the full diagnostic or resource values.
+        ([.detail // "" | scan("(?i)(?:perform(?: the)? action|perform):? +[\\x22\\x27]?([a-z0-9-]+:[A-Za-z][A-Za-z0-9]+)\\b") | .[0]] | unique) as $actions |
+        if ($actions | length) > 0 then
+          $actions[] | "Cloud provider denied IAM action: \(.)"
+        else "Cloud provider or backend denied access." end
       elif (.summary | test("lock"; "i")) then "State lock error."
       else "Terraform configuration, state or provider error." end
     ' "$work/events" | sort -u
