@@ -1,22 +1,35 @@
 # PetClinic 인프라
 
-PetClinic은 AWS 서울 리전의 EKS에서 Angular 웹과 Spring REST API를 실행하고, 진료 데이터를 RDS PostgreSQL에 저장한다. 이 저장소의 Terraform 실행 루트는 `infra/envs/aws-prod/`다. [AWS 운영 가이드](infra/envs/aws-prod/README.md) · [애플리케이션 저장소](https://github.com/bespinglobal-finalproject-kdt5/petclinic-eks-app)
+PetClinic은 AWS 서울의 EKS에서 Angular 웹과 Spring REST API를 실행하고, 진료 데이터를 RDS PostgreSQL에 저장한다. 사용자는 `mission-critical.site` 하나로 접속한다. CloudFront는 요청 경로에 따라 내부 ALB 또는 비공개 S3 버킷을 원본으로 선택한다. Azure Korea Central에는 VM 기반 재해복구(DR) 실습 환경을 별도 Terraform 루트로 정의한다. [애플리케이션 저장소](https://github.com/bespinglobal-finalproject-kdt5/petclinic-eks-app)
 
 ## 운영 토폴로지
 
-ALB 대상 그룹과 RDS 구성은 2026년 11월 28일 AWS CLI 조회 기준이다. DNS·CloudFront 행은 12월 1일 정적 파일 전환 구성을 반영한다.
+[![PetClinic 토폴로지. CloudFront에서 정적 파일은 S3로, HTML과 API는 내부 ALB를 거쳐 EKS로 전달한다. Azure에서는 NAT와 서울 NLB를 거쳐 RDS에 접속한다.](docs/architecture/current-topology.drawio.png)](docs/architecture/current-topology.drawio.png)
 
-| 구성 | 운영 상태 |
+[원본 크기로 보기](docs/architecture/current-topology.drawio.png) · [편집용 draw.io](docs/architecture/current-topology.drawio) · [11월 25일 배치 기록](docs/architecture/production-topology.md)
+
+### 사용자가 사이트를 열면
+
+브라우저는 Route 53에서 CloudFront 주소를 조회하고 HTTPS로 접속한다. CloudFront에 연결된 AWS WAF는 IP 평판, 공통 규칙, 알려진 악성 입력 규칙 그룹의 일치를 `Count`로 집계한다. 기본 동작은 `Allow`다. [DNS](infra/envs/aws-prod/cloudfront/dns.tf) · [WAF 규칙](infra/envs/aws-prod/cloudfront/waf.tf)
+
+| 브라우저 요청 | CloudFront가 사용하는 원본 | 처리 결과 |
+|---|---|---|
+| `/`, `/index.html` 등 기본 경로 | HTTPS VPC Origin → 내부 ALB → EKS 웹 | Angular의 첫 HTML을 반환한다. CloudFront 캐시는 꺼져 있다. |
+| `/assets/*`, `/media/*`, `/*.js`, `/*.css`, `/favicon.ico` | 비공개 S3 | CloudFront가 OAC로 요청에 서명해 정적 파일을 읽고 캐시한다. |
+| `/petclinic/api/*` | HTTPS VPC Origin → 내부 ALB → EKS REST API | Spring이 요청을 처리하고 필요한 데이터를 서울 RDS에서 읽거나 쓴다. CloudFront 캐시는 꺼져 있다. |
+
+운영은 `serve_static_from_s3 = true`를 사용한다. 웹을 새로 배포할 때 같은 릴리스의 정적 파일을 먼저 S3에 올려야 새 HTML이 참조하는 파일을 받을 수 있다. 12월 1일 공개 도메인 점검에서 `/`는 HTTP 200과 `text/html`, `/petclinic/api/vets`는 HTTP 200과 `application/json`을 반환했다. [경로별 캐시 동작](infra/envs/aws-prod/cloudfront/cloudfront.tf) · [정적 파일 전환·복구 절차](infra/envs/aws-prod/README.md#정적-파일을-s3로-전환하는-순서)
+
+### 운영망과 DR 연결
+
+| 영역 | 역할과 연결 |
 |---|---|
-| 앱 진입점 | 공개 ALB에서 HTTP 80을, 내부 ALB에서 HTTPS 443을 수신한다. 두 ALB 각각 웹·REST 대상 그룹 2개에 정상 IP 타깃이 2개씩 있다. |
-| 서울 서비스 VPC · `10.10.0.0/22` | 2a·2c에 퍼블릭·앱·DB 서브넷을 배치했다. 프라이빗 EKS 1.36의 `t3.medium` 워커는 AZ마다 한 대이며, 앱 서브넷은 2a NAT를 공유한다. |
-| RDS · `petclinic-db` | PostgreSQL 16.13 Multi-AZ로, 주 DB는 2c, 대기는 2a다. 공개 접근 플래그는 켜져 있다. DB 서브넷의 라우팅 테이블에는 VPC 로컬 경로와 관리 EC2로 가는 피어링 경로가 있다. 11월 30일 RDS 조회 시 자동 백업 보존 기간은 0일이고, 7일로 변경이 대기 중이었다. [Terraform 자동 백업 설정](infra/envs/aws-prod/seoul-vpc1-service/rds-database.tf) |
-| Azure DR의 DB 접근 경로 | Azure NAT의 고정 IPv4에서 공개 `AWS-Azure` NLB의 TCP 5432로 접근한다. NLB는 RDS 주 인스턴스의 사설 IP 하나를 타깃으로 사용한다. 타깃 상태는 `healthy`이며, 이 조회에서 Azure 구독의 복제 상태는 검증하지 않았다. [NLB와 보안 그룹](infra/envs/aws-prod/seoul-vpc1-service/azure-dr-nlb.tf) |
-| 서울 관리 VPC · `10.20.0.0/24` | 빌드 EC2와 관리 EC2가 실행 중이며 둘 다 SSM에 온라인으로 등록돼 있다. 관리 EC2는 피어링으로 EKS API(443)와 RDS(5432)에 접근한다. |
-| DNS·CloudFront | `mission-critical.site`의 A·AAAA 별칭은 활성 CloudFront 배포를 가리킨다. 기본 HTML과 API는 HTTPS VPC Origin을 통해 기존 EKS 내부 ALB로 전달하고, 정적 파일은 OAC를 통해 비공개 S3 버킷에서 읽는다. [CloudFront 전환 절차](infra/envs/aws-prod/README.md#서비스-진입점과-cloudfront-전환) |
-| Terraform state | AWS 운영 state는 서울 S3에, Azure DR state는 Korea Central의 전용 Blob 컨테이너에 저장한다. |
+| AWS 서울 서비스 VPC · `10.10.0.0/22` | 2a·2c에 퍼블릭·앱·DB 서브넷을 둔다. 앱 서브넷의 EKS와 DB 서브넷의 Multi-AZ RDS가 운영 요청을 처리한다. 11월 28일 관측된 공개 HTTP ALB는 별도 진입점이며, 운영 도메인의 CloudFront 원본은 내부 HTTPS ALB다. |
+| AWS 서울 관리 VPC · `10.20.0.0/24` | 퍼블릭 빌드 EC2, 프라이빗 관리 EC2와 관측용 EC2를 둔다. 운영자는 SSM으로 접속한다. 관리 EC2는 VPC 피어링을 통해 EKS 관리 API(443)와 RDS(5432)에 접근한다. 관측 서버 구성에는 Grafana·Prometheus·Loki가 포함된다. |
+| Azure Korea Central · `10.30.0.0/25` | Terraform이 Ubuntu VM과 사설 PostgreSQL Flexible Server를 정의한다. VM은 사설 DNS로 Azure DB에 접속한다. 서울 DB로 향하는 연결은 Azure NAT의 고정 IP → AWS 공개 NLB → RDS 주 인스턴스의 사설 IP(TCP 5432) 순서다. DB 복제 가동 여부와 사용자 트래픽의 자동 DR 전환은 별도 검증 대상이다. |
+| 백업 및 Terraform state | 서울 RDS 자동 백업의 코드 설정은 7일이다. 11월 30일 조회에서는 0일에서 7일로 변경 대기 중이었다. AWS 운영 state는 서울 S3에, Azure DR state는 전용 Blob 컨테이너에 보관한다. |
 
-11월 25일에 관측한 워크로드 배치와 요청 경로는 당시 도면에 남아 있다. [이전 운영 배치도](docs/architecture/production-topology.drawio.png) · [당시 관측 기록](docs/architecture/production-topology.md)
+[관리망 피어링](infra/envs/aws-prod/connectivity/) · [관측 서버](infra/envs/aws-prod/seoul-vpc2-management/server/grafana.tf) · [서울 RDS](infra/envs/aws-prod/seoul-vpc1-service/rds-database.tf) · [Azure 접속용 NLB](infra/envs/aws-prod/seoul-vpc1-service/azure-dr-nlb.tf) · [Azure DR 구성](infra/envs/azure-dr/README.md)
 
 ## Terraform 코드 위치
 
@@ -25,10 +38,11 @@ ALB 대상 그룹과 RDS 구성은 2026년 11월 28일 AWS CLI 조회 기준이�
 | 변경할 대상 | 코드 위치 |
 |---|---|
 | 서비스 VPC·서브넷·NAT, RDS PostgreSQL | [seoul-vpc1-service/](infra/envs/aws-prod/seoul-vpc1-service/) |
-| 관리 VPC, 빌드·관리 EC2와 SSM | [seoul-vpc2-management/](infra/envs/aws-prod/seoul-vpc2-management/) |
+| 관리 VPC, 빌드·관리·관측 EC2와 SSM | [seoul-vpc2-management/](infra/envs/aws-prod/seoul-vpc2-management/) |
 | EKS 클러스터·노드·애드온, 컨트롤러 IAM | [eks/](infra/envs/aws-prod/eks/) |
-| CloudFront 배포·VPC Origin, Route 53·ACM (`module.cloudfront`) | [cloudfront/](infra/envs/aws-prod/cloudfront/) |
+| CloudFront·WAF·VPC Origin, 정적 S3·OAC, Route 53·ACM (`module.cloudfront`) | [cloudfront/](infra/envs/aws-prod/cloudfront/) |
 | VPC 피어링, 관리 EC2 → EKS·RDS, EKS → RDS 보안 그룹 규칙 | [connectivity/](infra/envs/aws-prod/connectivity/) |
+| Azure DR의 VM·VNet·사설 DB | [azure-dr/](infra/envs/azure-dr/) |
 
 ## 작업별 문서
 
