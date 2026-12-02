@@ -5,6 +5,11 @@ locals {
   management_host_cidr   = "${module.seoul_vpc2.management_private_ip}/32"
 }
 
+module "rds_cloud_log" {
+  source                 = "./RDS-cloud-log"
+  db_instance_identifier = "petclinic-db"
+}
+
 module "seoul_vpc1" {
   source               = "./seoul-vpc1-service"
   availability_zones   = var.availability_zones
@@ -15,6 +20,8 @@ module "seoul_vpc1" {
   azure_dr_nat_public_ip      = local.azure_dr_nat_public_ip
   db_master_password          = var.db_master_password
   restore_snapshot_identifier = var.restore_snapshot_identifier
+  postgresql_log_group_name   = module.rds_cloud_log.postgresql_log_group_name
+  upgrade_log_group_name      = module.rds_cloud_log.upgrade_log_group_name
 }
 
 module "seoul_vpc2" {
@@ -56,7 +63,7 @@ module "audit" {
   source             = "./S3"                              # CloudTrail, 액세스 로그, CloudWatch 보관 버킷.
   eks_log_group_name = module.eks.cluster_log_group_name   # EKS api·audit·authenticator 로그 그룹.
   grafana_role_name  = module.seoul_vpc2.grafana_role_name # 관리 VPC Grafana EC2 역할.
-  rds_log_group_name = module.seoul_vpc1.postgresql_log_group_name
+  rds_log_group_name = module.rds_cloud_log.postgresql_log_group_name
 }
 
 module "connectivity" {
