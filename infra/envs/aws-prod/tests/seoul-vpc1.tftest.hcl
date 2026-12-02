@@ -8,23 +8,17 @@ run "service_network" {
     source = "./seoul-vpc1-service"
   }
   variables {
-    availability_zones     = ["ap-northeast-2a", "ap-northeast-2c"]
-    environment            = "prod"
-    azure_dr_nat_public_ip = "192.0.2.17"
-    management_peer_id     = "pcx-00000000000000002"
-    management_host_cidr   = "10.20.0.19/32"
-  }
-
-  override_data {
-    target = data.aws_cloudwatch_log_groups.postgresql
-    values = {
-      log_group_names = ["/aws/rds/instance/petclinic-db/postgresql", "/aws/rds/instance/petclinic-db/postgresql-old"]
-    }
+    availability_zones        = ["ap-northeast-2a", "ap-northeast-2c"]
+    environment               = "prod"
+    azure_dr_nat_public_ip    = "192.0.2.17"
+    management_peer_id        = "pcx-00000000000000002"
+    management_host_cidr      = "10.20.0.19/32"
+    postgresql_log_group_name = "/aws/rds/instance/petclinic-db/postgresql"
   }
 
   assert {
-    condition     = output.existing_postgresql_log_group_names == toset([output.postgresql_log_group_name])
-    error_message = "Only import the exact PostgreSQL log group, even when a similarly named group exists."
+    condition     = toset(aws_db_instance.petclinic.enabled_cloudwatch_logs_exports) == toset(["postgresql", "upgrade"])
+    error_message = "RDS must export PostgreSQL and upgrade logs to CloudWatch."
   }
 
   assert {
@@ -135,6 +129,7 @@ run "create_missing_database_from_checkpoint" {
     azure_dr_nat_public_ip      = "192.0.2.17"
     management_peer_id          = "pcx-00000000000000002"
     management_host_cidr        = "10.20.0.19/32"
+    postgresql_log_group_name   = "/aws/rds/instance/petclinic-db/postgresql"
     restore_snapshot_identifier = "arn:aws:rds:ap-northeast-2:123456789012:snapshot:pc-example"
   }
   assert {
