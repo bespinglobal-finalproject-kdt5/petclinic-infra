@@ -35,13 +35,8 @@ output "rds_security_group_id" {
   value       = aws_security_group.rds.id
 }
 
-output "existing_postgresql_log_group_names" {
-  description = "Existing exact-name matches for the root import on the first deployment."
-  value       = setintersection(data.aws_cloudwatch_log_groups.postgresql.log_group_names, [local.postgresql_log_group_name])
-}
-
 output "postgresql_log_group_name" {
-  value = aws_cloudwatch_log_group.postgresql.name
+  value = var.postgresql_log_group_name
 }
 
 output "db_connection" {

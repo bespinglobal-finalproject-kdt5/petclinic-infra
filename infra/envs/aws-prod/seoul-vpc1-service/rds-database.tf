@@ -28,31 +28,13 @@ resource "aws_db_parameter_group" "petclinic" {
   }
 }
 
-locals {
-  postgresql_log_group_name = "/aws/rds/instance/petclinic-db/postgresql"
-}
-
-# RDS 로그 내보내기가 이미 만든 그룹도 첫 Terraform 배포에서 인계받는다.
-data "aws_cloudwatch_log_groups" "postgresql" {
-  log_group_name_prefix = local.postgresql_log_group_name
-}
-
-resource "aws_cloudwatch_log_group" "postgresql" {
-  name              = local.postgresql_log_group_name # RDS postgresql 내보내기 로그 그룹 이름.
-  retention_in_days = 7                               # CloudWatch에는 7일만 둔다. S3 복사는 바로 올라가고 90일 보관한다.
-}
-
 resource "aws_db_instance" "petclinic" {
   # AWS 인스턴스 이름, DB 엔진, 인스턴스 크기
   snapshot_identifier = var.restore_snapshot_identifier
-  lifecycle {
-    # The snapshot identifies the initial restore point, not desired ongoing data.
-    ignore_changes = [snapshot_identifier]
-  }
-  identifier     = "petclinic-db"
-  engine         = "postgres"
-  engine_version = "16"
-  instance_class = "db.t4g.small"
+  identifier          = "petclinic-db"
+  engine              = "postgres"
+  engine_version      = "16"
+  instance_class      = "db.t4g.small"
 
   # 최초 데이터베이스와 관리자 계정
   db_name             = "petclinic"
@@ -81,10 +63,20 @@ resource "aws_db_instance" "petclinic" {
 
   parameter_group_name = aws_db_parameter_group.petclinic.name # 슬로우 쿼리 1초 설정을 이 인스턴스에 붙인다.
 
-  # RDS가 PostgreSQL 서버 로그와 엔진 업그레이드 로그를 CloudWatch Logs로 전송
+  # RDS가 PostgreSQL 서버 로그와 엔진 업그레이드 로그를 CloudWatch Logs로 전송한다.
   enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"] # postgresql에 오류·데드락·슬로우가 함께 남는다.
 
-  depends_on = [aws_cloudwatch_log_group.postgresql] # 보관 7일 로그 그룹을 먼저 만든 뒤 내보내기를 켠다.
+  lifecycle {
+    # The snapshot identifies the initial restore point, not desired ongoing data.
+    ignore_changes = [snapshot_identifier]
+    precondition {
+      condition = (
+        var.postgresql_log_group_name == "/aws/rds/instance/petclinic-db/postgresql" &&
+        var.upgrade_log_group_name == "/aws/rds/instance/petclinic-db/upgrade"
+      )
+      error_message = "Both RDS export log groups must belong to the PetClinic DB instance."
+    }
+  }
 
   # CloudWatch Database Insights에서 DB 부하와 SQL별 성능을 확인
   database_insights_mode                = "standard"

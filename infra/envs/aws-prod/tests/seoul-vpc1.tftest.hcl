@@ -1,3 +1,10 @@
+variables {
+  azure_dr_static_eip_allocations = {
+    public_1 = "eipalloc-00000000000000001"
+    public_2 = "eipalloc-00000000000000002"
+  }
+}
+
 mock_provider "aws" {
   source = "./tests/mocks"
 }
@@ -15,18 +22,13 @@ run "service_network" {
     build_host_cidr           = "10.20.0.61/32"
     final_snapshot_identifier = "petclinic-final-test"
     management_host_cidr      = "10.20.0.19/32"
-  }
-
-  override_data {
-    target = data.aws_cloudwatch_log_groups.postgresql
-    values = {
-      log_group_names = ["/aws/rds/instance/petclinic-db/postgresql", "/aws/rds/instance/petclinic-db/postgresql-old"]
-    }
+    postgresql_log_group_name = "/aws/rds/instance/petclinic-db/postgresql"
+    upgrade_log_group_name    = "/aws/rds/instance/petclinic-db/upgrade"
   }
 
   assert {
-    condition     = output.existing_postgresql_log_group_names == toset([output.postgresql_log_group_name])
-    error_message = "Only import the exact PostgreSQL log group, even when a similarly named group exists."
+    condition     = toset(aws_db_instance.petclinic.enabled_cloudwatch_logs_exports) == toset(["postgresql", "upgrade"])
+    error_message = "RDS must export PostgreSQL and upgrade logs to CloudWatch."
   }
 
   assert {
@@ -115,6 +117,16 @@ run "service_network" {
 
   assert {
     condition = (
+      aws_lb.azure_dr_static[0].name != aws_lb.azure_dr.name &&
+      toset([for m in aws_lb.azure_dr_static[0].subnet_mapping : m.allocation_id]) == toset(values(var.azure_dr_static_eip_allocations)) &&
+      aws_lb_listener.azure_dr_static[0].port == 5432 &&
+      aws_lb_target_group_attachment.static_rds_writer[0].port == 5432
+    )
+    error_message = "Reserved addresses must serve PostgreSQL on a distinct load balancer."
+  }
+
+  assert {
+    condition = (
       !aws_lb.azure_dr.internal && aws_lb.azure_dr.enable_cross_zone_load_balancing &&
       aws_lb_listener.azure_dr.port == 5432 && aws_lb_listener.azure_dr.protocol == "TCP" &&
       aws_lb_target_group.azure_dr.target_type == "ip" && aws_lb_target_group.azure_dr.port == 5432 &&
@@ -139,6 +151,8 @@ run "create_missing_database_from_checkpoint" {
     build_host_cidr             = "10.20.0.61/32"
     final_snapshot_identifier   = "petclinic-final-test"
     management_host_cidr        = "10.20.0.19/32"
+    postgresql_log_group_name   = "/aws/rds/instance/petclinic-db/postgresql"
+    upgrade_log_group_name      = "/aws/rds/instance/petclinic-db/upgrade"
     restore_snapshot_identifier = "arn:aws:rds:ap-northeast-2:123456789012:snapshot:pc-example"
   }
   assert {

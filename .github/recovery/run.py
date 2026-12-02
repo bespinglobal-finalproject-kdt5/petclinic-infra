@@ -26,7 +26,10 @@ from checkpoint import (
 ROOT = Path("infra/envs/aws-prod").resolve()
 DB_ADDR = "module.seoul_vpc1.aws_db_instance.petclinic"
 ORIGIN = "module.cloudfront.aws_cloudfront_vpc_origin.eks[0]"
-WRITER = "module.seoul_vpc1.aws_lb_target_group_attachment.rds_writer"
+WRITER_ATTACHMENTS = {
+    "module.seoul_vpc1.aws_lb_target_group_attachment.rds_writer",
+    "module.seoul_vpc1.aws_lb_target_group_attachment.static_rds_writer[0]",
+}
 STATE_KEY = "petclinic/aws-prod/terraform.tfstate"
 FOUNDATION = [
     "module.seoul_vpc1",
@@ -49,7 +52,7 @@ def inspect_changes(resources, snapshot, allow_detach=False, protect_database=Fa
             continue
         if "delete" in actions and not (
             (addr == ORIGIN and allow_detach and actions == ["delete"])
-            or (addr == WRITER and set(actions) == {"create", "delete"})
+            or (addr in WRITER_ATTACHMENTS and set(actions) == {"create", "delete"})
         ):
             raise ValueError(f"Refusing deletion or replacement of {addr}")
         if addr == DB_ADDR:

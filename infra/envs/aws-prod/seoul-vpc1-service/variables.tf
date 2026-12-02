@@ -21,6 +21,18 @@ variable "environment" {
   }
 }
 
+variable "upgrade_log_group_name" {
+  description = "RDS upgrade 내보내기가 사용할 CloudWatch 로그 그룹."
+  type        = string
+  nullable    = false
+}
+
+variable "postgresql_log_group_name" {
+  description = "RDS postgresql 로그가 들어가는 CloudWatch Logs 그룹. RDS-cloud-log 모듈이 만든다."
+  type        = string
+  nullable    = false
+}
+
 # 부모와 하위 모듈의 variables.tf에 각각 선언
 variable "db_master_password" {
   type      = string
