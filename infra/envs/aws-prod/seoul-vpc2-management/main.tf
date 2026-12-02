@@ -70,6 +70,13 @@ resource "aws_route_table" "management_public" {
     gateway_id = aws_internet_gateway.management.id
   }
 
+  dynamic "route" {
+    for_each = toset(var.db_subnet_cidrs)
+    content {
+      cidr_block                = route.value
+      vpc_peering_connection_id = var.service_peer_id
+    }
+  }
   tags = merge(local.tags, { Name = "${local.name_prefix}-public-rtb" })
 }
 

@@ -1,8 +1,5 @@
 locals {
-  # Static outbound IP from the azure-dr NAT gateway.
-  azure_dr_nat_public_ip = "4.230.9.84"
-  domain                 = "mission-critical.site"
-  management_host_cidr   = "${module.seoul_vpc2.management_private_ip}/32"
+  management_host_cidr = "${module.seoul_vpc2.management_private_ip}/32"
 }
 
 module "seoul_vpc1" {
@@ -12,13 +9,16 @@ module "seoul_vpc1" {
   management_peer_id   = module.connectivity.peering_connection_id
   management_host_cidr = local.management_host_cidr
 
-  azure_dr_nat_public_ip      = local.azure_dr_nat_public_ip
+  azure_dr_nat_public_ip      = var.azure_dr_nat_public_ip
+  build_host_cidr             = "${module.seoul_vpc2.build_private_ip}/32"
+  final_snapshot_identifier   = var.final_snapshot_identifier
   db_master_password          = var.db_master_password
   restore_snapshot_identifier = var.restore_snapshot_identifier
 }
 
 module "seoul_vpc2" {
   source                 = "./seoul-vpc2-management"
+  db_subnet_cidrs        = module.seoul_vpc1.db_subnet_cidrs
   availability_zone      = var.availability_zones[0]
   service_peer_id        = module.connectivity.peering_connection_id
   grafana_admin_password = var.grafana_admin_password
@@ -41,8 +41,10 @@ module "eks" {
 
 module "cloudfront" {
   source               = "./cloudfront"
+  static_bucket_name   = var.static_bucket_name
+  web_acl_name         = var.web_acl_name
   certificate_region   = local.cloudfront_certificate_region
-  domain               = local.domain
+  domain               = var.domain
   vpc_id               = module.seoul_vpc1.service_vpc_id
   eks_alb_arn          = var.eks_alb_arn
   gateway_cluster_name = var.cluster_name
@@ -67,5 +69,5 @@ module "connectivity" {
   rds_security_group_id        = module.seoul_vpc1.rds_security_group_id
   eks_security_group_id        = module.eks.cluster_security_group_id
   management_host_cidr         = local.management_host_cidr
-  azure_dr_nat_public_ip       = local.azure_dr_nat_public_ip
+  azure_dr_nat_public_ip       = var.azure_dr_nat_public_ip
 }

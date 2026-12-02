@@ -43,3 +43,13 @@ variable "distribution_id" {
     error_message = "Use a CloudFront distribution ID."
   }
 }
+
+variable "web_deploy_role_arn" {
+  description = "Optional exact role ARN for reading the APP deployment role's inline policy during PR plans."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.web_deploy_role_arn == null ? true : startswith(var.web_deploy_role_arn, "arn:aws:iam::${var.aws_account_id}:role/")
+    error_message = "Supply an IAM role ARN from this deployment account."
+  }
+}

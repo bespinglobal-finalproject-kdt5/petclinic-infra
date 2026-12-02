@@ -43,11 +43,17 @@ override_resource {
 
 # Synthetic account and Seoul AZs for mock plans only.
 variables {
-  grafana_admin_password = "mock-only-grafana-password"
-  aws_account_id         = "123456789012"
-  eks_alb_arn            = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/example/0123456789abcdef"
-  aws_region             = "ap-northeast-2"
-  availability_zones     = ["ap-northeast-2a", "ap-northeast-2c"]
+  domain                    = "mission-critical.site"
+  azure_dr_nat_public_ip    = "192.0.2.17"
+  web_acl_name              = "test-edge"
+  static_bucket_name        = "petclinic-prod-static"
+  web_deploy_role_name      = null
+  final_snapshot_identifier = "petclinic-final-test"
+  grafana_admin_password    = "mock-only-grafana-password"
+  aws_account_id            = "123456789012"
+  eks_alb_arn               = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/example/0123456789abcdef"
+  aws_region                = "ap-northeast-2"
+  availability_zones        = ["ap-northeast-2a", "ap-northeast-2c"]
   # Test fixtures only. Deployment versions are operator inputs.
   node_release_version = "1.36.0-20260101"
   admin_principal_arns = ["arn:aws:iam::123456789012:role/mock-eks-admin"]

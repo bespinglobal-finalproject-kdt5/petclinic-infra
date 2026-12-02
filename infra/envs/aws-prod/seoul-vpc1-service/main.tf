@@ -74,5 +74,9 @@ resource "aws_route_table" "service_private" {
     cidr_block                = var.management_host_cidr
     vpc_peering_connection_id = var.management_peer_id
   }
+  route {
+    cidr_block                = var.build_host_cidr
+    vpc_peering_connection_id = var.management_peer_id
+  }
   tags = merge(local.tags, { component = "network", Name = "${local.name_prefix}-db-rtb" })
 }

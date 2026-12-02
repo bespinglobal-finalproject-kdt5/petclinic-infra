@@ -38,3 +38,7 @@ variable "restore_snapshot_identifier" {
   type        = string
   default     = null
 }
+
+variable "final_snapshot_identifier" { type = string }
+
+variable "build_host_cidr" { type = string }

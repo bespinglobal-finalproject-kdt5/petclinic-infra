@@ -33,3 +33,7 @@ output "grafana_instance_id" {
 output "grafana_role_name" {
   value = aws_iam_role.grafana.name
 }
+
+output "build_private_ip" { value = aws_instance.build.private_ip }
+
+output "grafana_private_ip" { value = aws_instance.grafana.private_ip }

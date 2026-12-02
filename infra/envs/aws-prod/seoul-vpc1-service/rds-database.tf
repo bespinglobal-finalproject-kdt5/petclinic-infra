@@ -77,7 +77,7 @@ resource "aws_db_instance" "petclinic" {
 
   # DB 삭제 시 최종 스냅샷을 생성
   skip_final_snapshot       = false
-  final_snapshot_identifier = "petclinic-was-db-poc-final"
+  final_snapshot_identifier = var.final_snapshot_identifier
 
   parameter_group_name = aws_db_parameter_group.petclinic.name # 슬로우 쿼리 1초 설정을 이 인스턴스에 붙인다.
 

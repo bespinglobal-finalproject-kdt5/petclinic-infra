@@ -8,6 +8,7 @@ run "management_network" {
   variables {
     grafana_admin_password = "mock-only-grafana-password"
     availability_zone      = "ap-northeast-2a"
+    db_subnet_cidrs        = ["10.10.2.64/27", "10.10.2.96/27"]
     service_peer_id        = "pcx-00000000000000002"
   }
 
@@ -31,8 +32,8 @@ run "management_network" {
       aws_nat_gateway.management.subnet_id == aws_subnet.management_public.id &&
       aws_nat_gateway.management.allocation_id == aws_eip.management_nat.id &&
       aws_route_table.management_public.vpc_id == aws_vpc.management.id && aws_internet_gateway.management.vpc_id == aws_vpc.management.id &&
-      one(aws_route_table.management_public.route).cidr_block == "0.0.0.0/0" &&
-      one(aws_route_table.management_public.route).gateway_id == aws_internet_gateway.management.id &&
+      toset([for r in aws_route_table.management_public.route : r.cidr_block]) == setunion(toset(var.db_subnet_cidrs), ["0.0.0.0/0"]) &&
+      one([for r in aws_route_table.management_public.route : r.gateway_id if r.cidr_block == "0.0.0.0/0"]) == aws_internet_gateway.management.id &&
       aws_route_table_association.management.route_table_id == aws_route_table.management.id &&
       aws_route_table_association.management.subnet_id == aws_subnet.management.id &&
       aws_route_table_association.management_public.route_table_id == aws_route_table.management_public.id &&

@@ -3,6 +3,8 @@ mock_provider "aws" {
 }
 
 variables {
+  static_bucket_name = "petclinic-prod-static"
+  web_acl_name       = "test-edge"
   certificate_region = "us-east-1"
   domain             = "mission-critical.site"
   vpc_id             = "vpc-00000000000000001"

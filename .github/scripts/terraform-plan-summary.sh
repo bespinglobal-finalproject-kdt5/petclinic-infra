@@ -25,6 +25,13 @@ case "$status" in
       else error("Missing Terraform change summary") end
     ' "$work/events" > "$summary"
     cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+    if [[ "$root" == infra/envs/aws-prod ]]; then
+      jq -es 'any(.[]; .type == "change_summary") and
+              all(.[] | select(.type == "change_summary"); .changes.remove == 0)' "$work/events" >/dev/null || {
+        echo "::error::The AWS plan deletes or replaces resources. Review the addresses in the plan summary."
+        exit 1
+      }
+    fi
     ;;
   *)
     # HCL parser diagnostics can quote the input line, including credentials.

@@ -133,6 +133,12 @@ locals {
       ]
       PetClinicTerraformPlanReadExtras2 = [
         {
+          Sid      = "ReadWebDeployParameter"
+          Effect   = "Allow"
+          Action   = ["ssm:GetParameter", "ssm:ListTagsForResource"]
+          Resource = "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter/petclinic/prod/web-deploy"
+        },
+        {
           Effect   = "Allow"
           Action   = "cloudfront:GetVpcOrigin"
           Resource = "arn:aws:cloudfront::${var.aws_account_id}:vpcorigin/*"
@@ -160,7 +166,7 @@ locals {
         {
           Effect   = "Allow"
           Action   = "iam:GetRolePolicy"
-          Resource = "arn:aws:iam::${var.aws_account_id}:role/petclinic-*"
+          Resource = compact(["arn:aws:iam::${var.aws_account_id}:role/petclinic-*", var.web_deploy_role_arn])
         },
         {
           Effect   = "Allow"

@@ -2,7 +2,6 @@ resource "aws_instance" "grafana" {
   ami                         = var.ubuntu_ami_id
   instance_type               = "t3.large"
   subnet_id                   = var.management_subnet_id
-  private_ip                  = "10.20.0.20" ## grafana 서버 고정 IP 설정
   associate_public_ip_address = false
   vpc_security_group_ids      = [aws_security_group.grafana.id]
   iam_instance_profile        = aws_iam_instance_profile.grafana.name
@@ -33,7 +32,11 @@ resource "aws_instance" "grafana" {
     loki_yaml              = file("${path.module}/../../../../observability-ec2/docker/loki-config.yaml")
     grafana_admin_password = var.grafana_admin_password
   })
-  user_data_replace_on_change = true
+  # EC2 runs this bootstrap on first launch. A template edit must not recycle
+  # the running Grafana host or its delete-on-termination data volume.
+  lifecycle {
+    ignore_changes = [user_data, user_data_replace_on_change]
+  }
 }
 
 resource "aws_security_group" "grafana" {

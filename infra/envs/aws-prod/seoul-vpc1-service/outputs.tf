@@ -43,3 +43,13 @@ output "existing_postgresql_log_group_names" {
 output "postgresql_log_group_name" {
   value = aws_cloudwatch_log_group.postgresql.name
 }
+
+output "db_connection" {
+  value = {
+    host = aws_db_instance.petclinic.address
+    port = aws_db_instance.petclinic.port
+    name = aws_db_instance.petclinic.db_name
+  }
+}
+
+output "db_subnet_cidrs" { value = [for key in ["db_1", "db_2"] : local.service_subnets[key].cidr] }

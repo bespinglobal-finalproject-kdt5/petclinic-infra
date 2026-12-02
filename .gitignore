@@ -11,3 +11,5 @@ backend.hcl
 *.tfvars
 *.tfvars.json
 *.tfplan
+
+!infra/envs/aws-prod/existing-prod.auto.tfvars

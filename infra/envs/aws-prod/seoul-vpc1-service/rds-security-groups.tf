@@ -19,7 +19,7 @@ resource "aws_vpc_security_group_ingress_rule" "rds" {
   description = "Allow PostgreSQL from the PetClinic build server private IP"
 
   security_group_id = aws_security_group.rds.id
-  cidr_ipv4         = "10.20.0.58/32"
+  cidr_ipv4         = var.build_host_cidr
   ip_protocol       = "tcp"
   from_port         = 5432
   to_port           = 5432
