@@ -21,6 +21,7 @@ module "seoul_vpc1" {
   db_master_password          = var.db_master_password
   restore_snapshot_identifier = var.restore_snapshot_identifier
   postgresql_log_group_name   = module.rds_cloud_log.postgresql_log_group_name
+  upgrade_log_group_name      = module.rds_cloud_log.upgrade_log_group_name
 }
 
 module "seoul_vpc2" {

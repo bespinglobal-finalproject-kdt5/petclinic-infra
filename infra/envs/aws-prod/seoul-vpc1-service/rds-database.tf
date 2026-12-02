@@ -70,8 +70,11 @@ resource "aws_db_instance" "petclinic" {
     # The snapshot identifies the initial restore point, not desired ongoing data.
     ignore_changes = [snapshot_identifier]
     precondition {
-      condition     = var.postgresql_log_group_name == "/aws/rds/instance/petclinic-db/postgresql"
-      error_message = "PostgreSQL logs must export into the RDS-cloud-log group for this instance."
+      condition = (
+        var.postgresql_log_group_name == "/aws/rds/instance/petclinic-db/postgresql" &&
+        var.upgrade_log_group_name == "/aws/rds/instance/petclinic-db/upgrade"
+      )
+      error_message = "Both RDS export log groups must belong to the PetClinic DB instance."
     }
   }
 

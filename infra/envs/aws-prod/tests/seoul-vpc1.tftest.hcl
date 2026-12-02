@@ -14,6 +14,7 @@ run "service_network" {
     management_peer_id        = "pcx-00000000000000002"
     management_host_cidr      = "10.20.0.19/32"
     postgresql_log_group_name = "/aws/rds/instance/petclinic-db/postgresql"
+    upgrade_log_group_name    = "/aws/rds/instance/petclinic-db/upgrade"
   }
 
   assert {
@@ -130,6 +131,7 @@ run "create_missing_database_from_checkpoint" {
     management_peer_id          = "pcx-00000000000000002"
     management_host_cidr        = "10.20.0.19/32"
     postgresql_log_group_name   = "/aws/rds/instance/petclinic-db/postgresql"
+    upgrade_log_group_name      = "/aws/rds/instance/petclinic-db/upgrade"
     restore_snapshot_identifier = "arn:aws:rds:ap-northeast-2:123456789012:snapshot:pc-example"
   }
   assert {
