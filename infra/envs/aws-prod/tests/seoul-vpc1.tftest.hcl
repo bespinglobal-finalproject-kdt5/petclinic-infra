@@ -1,3 +1,10 @@
+variables {
+  azure_dr_static_eip_allocations = {
+    public_1 = "eipalloc-00000000000000001"
+    public_2 = "eipalloc-00000000000000002"
+  }
+}
+
 mock_provider "aws" {
   source = "./tests/mocks"
 }
@@ -104,6 +111,16 @@ run "service_network" {
   assert {
     condition     = aws_db_instance.petclinic.backup_retention_period == 7
     error_message = "The production PostgreSQL instance must retain automated backups for 7 days."
+  }
+
+  assert {
+    condition = (
+      aws_lb.azure_dr_static[0].name != aws_lb.azure_dr.name &&
+      toset([for m in aws_lb.azure_dr_static[0].subnet_mapping : m.allocation_id]) == toset(values(var.azure_dr_static_eip_allocations)) &&
+      aws_lb_listener.azure_dr_static[0].port == 5432 &&
+      aws_lb_target_group_attachment.static_rds_writer[0].port == 5432
+    )
+    error_message = "Reserved addresses must serve PostgreSQL on a distinct load balancer."
   }
 
   assert {
