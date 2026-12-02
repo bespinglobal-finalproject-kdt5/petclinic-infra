@@ -6,11 +6,12 @@ locals {
 }
 
 module "seoul_vpc1" {
-  source               = "./seoul-vpc1-service"
-  availability_zones   = var.availability_zones
-  environment          = "prod"
-  management_peer_id   = module.connectivity.peering_connection_id
-  management_host_cidr = local.management_host_cidr
+  source                          = "./seoul-vpc1-service"
+  availability_zones              = var.availability_zones
+  environment                     = "prod"
+  azure_dr_static_eip_allocations = var.azure_dr_static_eip_allocations
+  management_peer_id              = module.connectivity.peering_connection_id
+  management_host_cidr            = local.management_host_cidr
 
   azure_dr_nat_public_ip      = local.azure_dr_nat_public_ip
   db_master_password          = var.db_master_password

@@ -62,6 +62,11 @@ variables {
 run "seoul_management_outputs" {
   command = plan
 
+  assert {
+    condition     = output.azure_dr_static_nlb_dns == null
+    error_message = "The parallel Azure DR endpoint must be opt-in."
+  }
+
   override_resource {
     target          = module.seoul_vpc2.module.server.aws_instance.management
     override_during = plan
