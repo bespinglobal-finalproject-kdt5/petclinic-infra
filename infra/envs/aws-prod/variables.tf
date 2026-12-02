@@ -65,6 +65,12 @@ variable "db_master_password" {
   default   = "123456789"
 }
 
+variable "grafana_private_ip" {
+  description = "Primary private IPv4 address for Grafana in the management subnet."
+  type        = string
+  default     = null
+}
+
 variable "grafana_admin_password" {
   type      = string
   sensitive = true
