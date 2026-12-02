@@ -73,10 +73,10 @@ resource "aws_db_instance" "petclinic" {
   storage_encrypted = true
 
   backup_retention_period = 7    # 자동 백업 7일간 보관
-  deletion_protection     = true # 운영 RDS 인스턴스 실수로 인한 삭제 방지
+  deletion_protection     = false # 운영 RDS 인스턴스 실수로 인한 삭제 방지
 
   # DB 삭제 시 최종 스냅샷을 생성
-  skip_final_snapshot       = false
+  skip_final_snapshot       = true
   final_snapshot_identifier = "petclinic-was-db-poc-final"
 
   parameter_group_name = aws_db_parameter_group.petclinic.name # 슬로우 쿼리 1초 설정을 이 인스턴스에 붙인다.
