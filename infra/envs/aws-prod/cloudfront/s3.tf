@@ -1,4 +1,5 @@
 locals {
+  # S3 버킷 이름은 다른 계정과도 겹칠 수 있다. 고객이 고른 이름 하나를 버킷과 관련 설정에서 함께 쓴다.
   static_bucket_name = var.static_bucket_name
 }
 

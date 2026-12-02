@@ -65,6 +65,7 @@ variable "db_master_password" {
   default   = "123456789"
 }
 
+# 기존 서버의 주소를 유지해야 하면 명시한다. 새 서버에서 null을 넘기면 AWS가 서브넷에서 빈 주소를 고른다.
 variable "grafana_private_ip" {
   description = "Primary private IPv4 address for Grafana in the management subnet."
   type        = string
@@ -134,24 +135,28 @@ variable "existing_waf_import_id" {
   default     = "6585351e-6d4d-43a8-9191-ea132bbbcbbb/CreatedByCloudFront-39992858/CLOUDFRONT@us-east-1"
 }
 
+# 이 도메인의 DNS 영역이 이미 있어야 Terraform이 찾아서 사용한다. 새 고객은 자신의 도메인을 입력한다.
 variable "domain" {
   type        = string
   nullable    = false
   description = "Pre-delegated public DNS name for this installation."
 }
 
+# 정적 파일을 어디에 저장할지는 고객마다 다르므로 루트에서 이름을 한 번 정해 CloudFront 모듈에 넘긴다.
 variable "static_bucket_name" {
   type        = string
   nullable    = false
   description = "Globally unique static asset bucket. Preserve the current bucket on adoption."
 }
 
+# 기존 방화벽을 관리할 때는 현재 이름을 입력한다. 모듈 안에 특정 고객의 방화벽 이름을 남길 필요가 없다.
 variable "web_acl_name" {
   type        = string
   nullable    = false
   description = "Physical name and metric name of the CloudFront web ACL."
 }
 
+# RDS는 같은 이름으로 최종 백업을 두 번 만들 수 없다. 삭제할 때 아직 쓰지 않은 이름을 지정할 수 있게 한다.
 variable "final_snapshot_identifier" {
   description = "Unused final RDS snapshot name reserved for this rebuild generation."
   type        = string
@@ -163,6 +168,7 @@ variable "final_snapshot_identifier" {
   }
 }
 
+# Azure DR의 출발지 주소 하나를 두 보안 규칙에 전달한다. 잘못된 IPv4 형식은 배포 전에 걸러낸다.
 variable "azure_dr_nat_public_ip" {
   description = "Public IPv4 address of the approved Azure DR peer for both existing ingress rules."
   type        = string
@@ -173,6 +179,7 @@ variable "azure_dr_nat_public_ip" {
   }
 }
 
+# APP 배포를 연결할 때만 기존 역할 이름을 준다. 역할이 없는 환경도 인프라를 먼저 구성할 수 있다.
 variable "web_deploy_role_name" {
   description = "Existing GitHub OIDC role name. Set to grant APP its upload and configuration-read permissions."
   type        = string

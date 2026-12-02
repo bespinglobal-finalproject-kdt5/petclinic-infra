@@ -40,7 +40,8 @@ resource "aws_wafv2_web_acl" "edge" {
 
   visibility_config {
     cloudwatch_metrics_enabled = true
-    metric_name                = var.web_acl_name
-    sampled_requests_enabled   = true
+    # 기존 PROD에서는 이 지표 이름이 방화벽 이름과 같다. 둘을 같은 입력에서 읽으면 기존 모니터링이 같은 이름을 계속 조회한다.
+    metric_name              = var.web_acl_name
+    sampled_requests_enabled = true
   }
 }

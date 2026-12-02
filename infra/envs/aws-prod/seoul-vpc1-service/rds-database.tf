@@ -57,7 +57,7 @@ resource "aws_db_instance" "petclinic" {
   backup_retention_period = 7    # 자동 백업 7일간 보관
   deletion_protection     = true # 운영 RDS 인스턴스 실수로 인한 삭제 방지
 
-  # DB 삭제 시 최종 스냅샷을 생성
+  # DB 삭제 전에는 마지막 백업을 남긴다. 같은 이름의 백업이 있으면 삭제가 실패하므로 다음 삭제에는 아직 쓰지 않은 이름을 넘긴다.
   skip_final_snapshot       = false
   final_snapshot_identifier = var.final_snapshot_identifier
 

@@ -16,6 +16,7 @@ variable "management_subnet_id" {
   type        = string
 }
 
+# 고정 주소가 필요한 운영 서버와 AWS가 주소를 골라도 되는 새 서버를 같은 코드로 만들 수 있게 한다.
 variable "grafana_private_ip" {
   description = "Primary private IPv4 address for Grafana in the management subnet."
   type        = string

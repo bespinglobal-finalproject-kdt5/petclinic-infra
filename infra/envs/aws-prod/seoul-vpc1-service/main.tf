@@ -74,7 +74,7 @@ resource "aws_route_table" "service_private" {
     cidr_block                = var.management_host_cidr
     vpc_peering_connection_id = var.management_peer_id
   }
-  # DB가 빌드 서버에 응답할 때도 같은 피어링을 사용한다.
+  # 요청이 DB에 도착해도 응답이 빌드 서버로 돌아갈 길이 없으면 연결이 시간 초과된다. 서버 한 대로 돌아가는 경로를 추가한다.
   route {
     cidr_block                = var.build_host_cidr
     vpc_peering_connection_id = var.management_peer_id

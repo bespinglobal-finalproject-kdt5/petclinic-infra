@@ -44,6 +44,7 @@ variable "distribution_id" {
   }
 }
 
+# APP 배포를 쓰는 계정만 역할의 전체 주소(ARN)를 적는다. 다른 계정의 역할을 잘못 적으면 Plan 단계에서 알려 준다.
 variable "web_deploy_role_arn" {
   description = "Optional exact role ARN for reading the APP deployment role's inline policy during PR plans."
   type        = string

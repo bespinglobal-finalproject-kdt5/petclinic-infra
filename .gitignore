@@ -12,7 +12,8 @@ backend.hcl
 *.tfvars.json
 *.tfplan
 
+# 이 파일은 도메인·버킷명처럼 팀이 공유하는 운영값이라 Git에 포함한다. 비밀번호가 있는 tfvars는 계속 제외한다.
 !infra/envs/aws-prod/existing-prod.auto.tfvars
 
-# archive_file이 매번 만드는 Lambda 패키지
+# Terraform이 Python 원본으로 ZIP을 다시 만든다. 생성된 ZIP까지 커밋하면 같은 수정이 두 파일에 나타난다.
 /infra/envs/aws-prod/S3/functions/eks_log_split.zip

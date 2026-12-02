@@ -2,7 +2,7 @@
 locals {
   state_key          = "petclinic/aws-prod/terraform.tfstate"
   petclinic_role_arn = "arn:aws:iam::${var.aws_account_id}:role/petclinic-*"
-  # 앱 배포 역할을 지정한 계정에서는 그 역할의 인라인 정책도 조회한다.
+  # 운영 APP 역할 이름은 petclinic-* 패턴 밖에 있다. PR에서 그 역할의 정책도 비교할 수 있게 지정한 ARN 하나를 더한다.
   plan_read_role_arns = var.web_deploy_role_arn == null ? [local.petclinic_role_arn] : [local.petclinic_role_arn, var.web_deploy_role_arn]
 
   plan_policies = merge(
@@ -136,6 +136,7 @@ locals {
         },
       ]
       PetClinicTerraformPlanReadExtras2 = [
+        # 다음 PR에서도 Plan이 AWS에 저장된 배포 설정과 태그를 확인해야 변경 여부를 판단할 수 있다.
         {
           Sid      = "ReadWebDeployParameter"
           Effect   = "Allow"
