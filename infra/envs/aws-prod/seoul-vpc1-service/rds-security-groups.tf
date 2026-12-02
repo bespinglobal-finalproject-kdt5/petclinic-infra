@@ -19,10 +19,11 @@ resource "aws_vpc_security_group_ingress_rule" "rds" {
   description = "Allow PostgreSQL from the PetClinic build server private IP"
 
   security_group_id = aws_security_group.rds.id
-  cidr_ipv4         = "10.20.0.58/32"
-  ip_protocol       = "tcp"
-  from_port         = 5432
-  to_port           = 5432
+  # 빌드 서버를 새로 만들어도 현재 서버 한 대만 DB에 접속한다.
+  cidr_ipv4   = var.build_host_cidr
+  ip_protocol = "tcp"
+  from_port   = 5432
+  to_port     = 5432
 
   tags = {
     project     = "petclinic"

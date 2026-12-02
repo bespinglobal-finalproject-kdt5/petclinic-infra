@@ -11,3 +11,8 @@ backend.hcl
 *.tfvars
 *.tfvars.json
 *.tfplan
+
+!infra/envs/aws-prod/existing-prod.auto.tfvars
+
+# archive_file이 매번 만드는 Lambda 패키지
+/infra/envs/aws-prod/S3/functions/eks_log_split.zip

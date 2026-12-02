@@ -107,3 +107,34 @@ output "eks_manual_values" {
     ca_role                  = module.eks.ca_role_arn
   }
 }
+
+# Share only these deployment fields with consumers. No backend access is required there.
+output "kubernetes_deploy" {
+  value = {
+    account_id      = var.aws_account_id
+    region          = var.aws_region
+    cluster_name    = module.eks.cluster_name
+    vpc_id          = module.seoul_vpc1.service_vpc_id
+    subnet_ids      = module.seoul_vpc1.app_subnet_ids
+    lbc_role        = module.eks.lbc_role_arn
+    ca_role         = module.eks.ca_role_arn
+    prefix_list     = module.cloudfront.cloudfront_origin_prefix_list_id
+    certificate_arn = module.cloudfront.alb_certificate_arn
+    db              = module.seoul_vpc1.db_connection
+  }
+}
+locals {
+  web_deploy = {
+    account_id      = var.aws_account_id
+    region          = var.aws_region
+    bucket          = module.cloudfront.static_bucket_name
+    distribution_id = module.cloudfront.cloudfront_distribution_id
+    domain          = var.domain
+    cluster_name    = var.cluster_name
+  }
+}
+
+output "web_deploy" { value = local.web_deploy }
+
+output "grafana_private_ip" { value = module.seoul_vpc2.grafana_private_ip }
+output "db_connection" { value = module.seoul_vpc1.db_connection }

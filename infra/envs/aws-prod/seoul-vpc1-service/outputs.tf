@@ -38,3 +38,20 @@ output "rds_security_group_id" {
 output "postgresql_log_group_name" {
   value = var.postgresql_log_group_name
 }
+
+output "db_connection" {
+  value = {
+    host = aws_db_instance.petclinic.address
+    port = aws_db_instance.petclinic.port
+    name = aws_db_instance.petclinic.db_name
+  }
+}
+
+# 빌드 서버에서 두 DB 서브넷으로 가는 길을 만들 때 사용한다.
+output "db_1_cidr" {
+  value = local.service_subnets["db_1"].cidr
+}
+
+output "db_2_cidr" {
+  value = local.service_subnets["db_2"].cidr
+}

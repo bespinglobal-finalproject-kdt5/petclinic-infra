@@ -1,5 +1,8 @@
 # AWS 운영 환경
 
+[기존 PROD 반영 순서와 변경 전후 비교](../../../docs/고객사-PROD-재구축.md)
+
+
 `infra/envs/aws-prod/`는 서울 리소스 및 글로벌 서비스를 함께 관리하는 Terraform 루트다. 운영 state는 서울 S3 버킷 `petclinic-prod-tfstate-seoul`의 `petclinic/aws-prod/terraform.tfstate`에 저장하며 S3 잠금 파일을 사용한다. [루트 모듈 연결](main.tf) · [backend 설정](backend.tf) · [state 접근과 복구](../../STATE.md)
 
 ## 모듈 구성

@@ -48,3 +48,15 @@ variable "gateway_cluster_name" {
   type        = string
   default     = null
 }
+
+variable "static_bucket_name" {
+  type        = string
+  nullable    = false
+  description = "Globally unique static asset bucket. Preserve the current bucket on adoption."
+}
+
+variable "web_acl_name" {
+  type        = string
+  nullable    = false
+  description = "Physical name and metric name of the CloudFront web ACL."
+}

@@ -70,6 +70,17 @@ resource "aws_route_table" "management_public" {
     gateway_id = aws_internet_gateway.management.id
   }
 
+  # 두 DB 서브넷으로 향하는 요청을 VPC 피어링으로 보낸다.
+  route {
+    cidr_block                = var.db_1_cidr
+    vpc_peering_connection_id = var.service_peer_id
+  }
+
+  route {
+    cidr_block                = var.db_2_cidr
+    vpc_peering_connection_id = var.service_peer_id
+  }
+
   tags = merge(local.tags, { Name = "${local.name_prefix}-public-rtb" })
 }
 

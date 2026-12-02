@@ -1,4 +1,4 @@
 data "aws_route53_zone" "public" {
-  name         = local.domain
+  name         = var.domain
   private_zone = false
 }

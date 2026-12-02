@@ -16,6 +16,12 @@ variable "management_subnet_id" {
   type        = string
 }
 
+variable "grafana_private_ip" {
+  description = "Primary private IPv4 address for Grafana in the management subnet."
+  type        = string
+  default     = null
+}
+
 variable "grafana_admin_password" {
   type      = string
   sensitive = true

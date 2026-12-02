@@ -44,3 +44,7 @@ output "management_private_ip" {
 output "management_nat_public_ip" {
   value = aws_eip.management_nat.public_ip
 }
+
+output "build_private_ip" { value = module.server.build_private_ip }
+
+output "grafana_private_ip" { value = module.server.grafana_private_ip }

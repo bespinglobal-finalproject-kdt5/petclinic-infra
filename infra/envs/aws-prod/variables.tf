@@ -65,6 +65,12 @@ variable "db_master_password" {
   default   = "123456789"
 }
 
+variable "grafana_private_ip" {
+  description = "Primary private IPv4 address for Grafana in the management subnet."
+  type        = string
+  default     = null
+}
+
 variable "grafana_admin_password" {
   type      = string
   sensitive = true
@@ -126,4 +132,49 @@ variable "existing_waf_import_id" {
   description = "Existing production ACL to adopt. Use null when the recovery account has lost the ACL."
   type        = string
   default     = "6585351e-6d4d-43a8-9191-ea132bbbcbbb/CreatedByCloudFront-39992858/CLOUDFRONT@us-east-1"
+}
+
+variable "domain" {
+  type        = string
+  nullable    = false
+  description = "Pre-delegated public DNS name for this installation."
+}
+
+variable "static_bucket_name" {
+  type        = string
+  nullable    = false
+  description = "Globally unique static asset bucket. Preserve the current bucket on adoption."
+}
+
+variable "web_acl_name" {
+  type        = string
+  nullable    = false
+  description = "Physical name and metric name of the CloudFront web ACL."
+}
+
+variable "final_snapshot_identifier" {
+  description = "Unused final RDS snapshot name reserved for this rebuild generation."
+  type        = string
+  nullable    = false
+  validation {
+    # 백업 이름은 영문 소문자로 시작하고 연속 하이픈으로 구분하지 않는다.
+    condition     = can(regex("^[a-z][a-z0-9-]{0,253}[a-z0-9]$", var.final_snapshot_identifier)) && !strcontains(var.final_snapshot_identifier, "--")
+    error_message = "Use 2 to 255 lowercase letters, digits and single internal hyphens; start with a letter."
+  }
+}
+
+variable "azure_dr_nat_public_ip" {
+  description = "Public IPv4 address of the approved Azure DR peer for both existing ingress rules."
+  type        = string
+  nullable    = false
+  validation {
+    condition     = can(cidrnetmask("${var.azure_dr_nat_public_ip}/32"))
+    error_message = "Supply the Azure DR NAT IPv4 address."
+  }
+}
+
+variable "web_deploy_role_name" {
+  description = "Existing GitHub OIDC role name. Set to grant APP its upload and configuration-read permissions."
+  type        = string
+  default     = null
 }

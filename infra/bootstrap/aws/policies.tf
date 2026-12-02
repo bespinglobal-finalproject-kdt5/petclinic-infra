@@ -1,6 +1,10 @@
 # Keys match the existing inline policy names and their Terraform addresses.
 locals {
-  state_key = "petclinic/aws-prod/terraform.tfstate"
+  state_key          = "petclinic/aws-prod/terraform.tfstate"
+  petclinic_role_arn = "arn:aws:iam::${var.aws_account_id}:role/petclinic-*"
+  # 앱 배포 역할을 지정한 계정에서는 그 역할의 인라인 정책도 조회한다.
+  plan_read_role_arns = var.web_deploy_role_arn == null ? [local.petclinic_role_arn] : [local.petclinic_role_arn, var.web_deploy_role_arn]
+
   plan_policies = merge(
     {
       PetClinicPlanReadAuditResources = [
@@ -133,6 +137,12 @@ locals {
       ]
       PetClinicTerraformPlanReadExtras2 = [
         {
+          Sid      = "ReadWebDeployParameter"
+          Effect   = "Allow"
+          Action   = ["ssm:GetParameter", "ssm:ListTagsForResource"]
+          Resource = "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter/petclinic/prod/web-deploy"
+        },
+        {
           Effect   = "Allow"
           Action   = "cloudfront:GetVpcOrigin"
           Resource = "arn:aws:cloudfront::${var.aws_account_id}:vpcorigin/*"
@@ -160,7 +170,7 @@ locals {
         {
           Effect   = "Allow"
           Action   = "iam:GetRolePolicy"
-          Resource = "arn:aws:iam::${var.aws_account_id}:role/petclinic-*"
+          Resource = local.plan_read_role_arns
         },
         {
           Effect   = "Allow"
