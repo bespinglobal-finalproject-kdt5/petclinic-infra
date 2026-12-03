@@ -132,14 +132,18 @@ variable "restore_snapshot_identifier" {
 variable "existing_waf_import_id" {
   description = "Existing production ACL to adopt. Use null when the recovery account has lost the ACL."
   type        = string
-  default     = "6585351e-6d4d-43a8-9191-ea132bbbcbbb/CreatedByCloudFront-39992858/CLOUDFRONT@us-east-1"
+  default     = null
 }
 
-# 이 도메인의 DNS 영역이 이미 있어야 Terraform이 찾아서 사용한다. 새 고객은 자신의 도메인을 입력한다.
+variable "existing_zone_id" {
+  description = "Set only to adopt an existing public hosted zone not yet tracked in this state."
+  type        = string
+  default     = null
+}
 variable "domain" {
   type        = string
   nullable    = false
-  description = "Pre-delegated public DNS name for this installation."
+  description = "Public DNS name for this installation."
 }
 
 # 정적 파일을 어디에 저장할지는 고객마다 다르므로 루트에서 이름을 한 번 정해 CloudFront 모듈에 넘긴다.
