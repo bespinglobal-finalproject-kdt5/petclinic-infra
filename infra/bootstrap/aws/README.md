@@ -43,7 +43,7 @@ terraform plan -out=bootstrap.tfplan
 
 서비스 tfvars의 `github_web_deploy_role_name`에 위 역할 이름을 지정하면 apply 시 웹 버킷과 CloudFront에 한정된 인라인 정책이 붙는다. 기존 별도 정책은 중복·과다 권한 여부를 검토한다. 서비스 삭제 시 이 정책만 제거되고 역할은 남는다. 빈 입력은 기존 호출 방식과 같다.
 
-서비스 apply 후 같은 계정의 AWS 인증과 서비스 backend가 연결된 checkout에서 `scripts/publish-web-target.sh bespinglobal-finalproject-kdt5/petclinic-app`을 실행한다. 실행 주체에는 해당 GitHub Environment 변수 쓰기 권한이 필요하다. 대상 네 값을 한 번에 게시하며 GitHub에 state 전체를 전달하지 않는다. PR plan 역할은 기존 bootstrap 변수 `distribution_id`를 새 ID로 갱신해 bootstrap에 반영한다.
+서비스 apply 후 현재 웹 배포 대상은 `terraform -chdir=infra/envs/aws-prod output -json web_deploy`로 확인할 수 있다. 여기의 `account_id`, `region`, `bucket`, `distribution_id`가 petclinic-app의 `s3-deploy` Environment 변수 `WEB_DEPLOY_TARGET`과 일치해야 한다. PR plan 역할은 기존 bootstrap 변수 `distribution_id`를 새 ID로 갱신해 bootstrap에 반영한다.
 
 새 고객사에서는 `plan_oidc_subject`를 해당 INFRA 저장소의 정확한 subject로 지정한다. bootstrap이 새 웹 역할도 관리할 때는 `web_deploy_identity = { name = "petclinic-web-deploy", oidc_subject = "해당 저장소 s3-deploy의 정확한 subject" }`를 설정하고 출력 `web_deploy_role_arn`을 사용한다. 기존 PROD에서 외부 관리 역할을 유지할 때는 이 입력을 비워 둔다. 계정에 GitHub OIDC가 이미 있으면 위의 계정 인수 절차로 중복 생성을 방지한다.
 
