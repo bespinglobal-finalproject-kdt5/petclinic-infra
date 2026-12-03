@@ -18,8 +18,13 @@ variable "aws_region" {
 }
 
 variable "environment" {
-  type    = string
-  default = "prod"
+  type     = string
+  default  = "prod"
+  nullable = false
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{0,39}$", var.environment))
+    error_message = "Use a single environment name of up to 40 lowercase letters, digits or hyphens."
+  }
 }
 
 variable "static_bucket_name" {

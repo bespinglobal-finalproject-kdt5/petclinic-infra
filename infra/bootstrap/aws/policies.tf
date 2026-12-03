@@ -170,6 +170,12 @@ locals {
       ]
       PetClinicTerraformPlanReadExtras3 = [
         {
+          Sid      = "ReadKubernetesDeploymentParameters"
+          Effect   = "Allow"
+          Action   = ["ssm:GetParameter", "ssm:ListTagsForResource"]
+          Resource = "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter/petclinic/${var.environment}/kubernetes/*"
+        },
+        {
           Effect   = "Allow"
           Action   = "iam:GetOpenIDConnectProvider"
           Resource = "arn:aws:iam::${var.aws_account_id}:oidc-provider/oidc.eks.${var.aws_region}.amazonaws.com/id/*"
