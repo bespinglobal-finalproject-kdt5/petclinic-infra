@@ -21,18 +21,47 @@ done
 
 # JSON 원본에는 비밀번호가 담길 수 있다. 임시 폴더에서 읽고 요약에는 자원 주소만 쓴다.
 echo "## $1 서버 선택 삭제 미리보기" >> "$GITHUB_STEP_SUMMARY"
-if ! terraform -chdir=infra/envs/aws-prod plan -destroy -json -input=false -lock-timeout=90s \
-    "-var-file=$work/inputs.tfvars" "${args[@]}" > "$work/events" 2> "$work/errors"; then
-  # 오류의 상세 본문에는 입력값이 들어갈 수 있어 원인 분류만 공개한다.
-  jq -r 'select(.type == "diagnostic" and .diagnostic.severity == "error") | .diagnostic |
-    if (.summary | test("moved resource"; "i")) then "운영 state에 아직 반영되지 않은 자원 주소 이동이 있어 선택 계획이 차단됐습니다."
-    elif (.summary | test("state lock"; "i")) then "다른 실행이 state를 잠그고 있습니다."
-    elif (.summary | test("cannot be destroyed"; "i")) then "선택 계획에 삭제 보호 자원이 포함됐습니다."
-    elif ((.summary + .detail) | test("AccessDenied|UnauthorizedOperation"; "i")) then "Plan 역할이 필요한 AWS 정보를 읽을 수 없습니다."
-    elif (.range.filename // "" | endswith("inputs.tfvars")) then "운영 입력 파일을 확인하세요."
-    else "Terraform 진단: " + (.summary | gsub("[^a-zA-Z0-9 ._-]"; "") | .[:100]) end' "$work/events" | sort -u | tee -a "$GITHUB_STEP_SUMMARY"
-  echo '계획 생성 실패. 보존 대상의 삭제 여부를 판정할 수 없습니다.' | tee -a "$GITHUB_STEP_SUMMARY"
-  exit 1
+prod=infra/envs/aws-prod
+plan_root=$prod
+preview_plan() {
+  terraform -chdir="$plan_root" plan -destroy -json -input=false -lock-timeout=90s \
+    "-var-file=$work/inputs.tfvars" "${args[@]}" > "$work/events" 2> "$work/errors"
+}
+
+# #82의 로그 그룹 주소 이전이 아직 적용되지 않았다면 서버만 고른 plan도 Terraform이 거부한다.
+# 운영 state에 쓰지 않고, 잠긴 버전의 provider와 같은 커밋으로 만든 임시 사본에서만 이전 후의 결과를 계산한다.
+if ! preview_plan; then
+  if jq -es 'any(.[]; .diagnostic.summary? == "Moved resource instances excluded by targeting")' "$work/events" > /dev/null; then
+    echo '**운영 직접 계획은 보류됐습니다. 아래는 #82 로그 그룹의 주소 이동을 임시 사본에 반영한 모의 결과입니다.**' | tee -a "$GITHUB_STEP_SUMMARY"
+    echo '모의 계획을 완성하지 못하면 보존 여부는 미확인입니다.' >> "$GITHUB_STEP_SUMMARY"
+    git archive HEAD infra | tar -x -C "$work"
+    plan_root="$work/$prod"
+    # 이 파일은 backend와 Terraform 버전 제약만 선언한다. 사본에 로컬 backend를 명시해야 운영 state가 격리된다.
+    cat > "$plan_root/backend.tf" <<'LOCAL'
+terraform {
+  required_version = ">= 1.10, < 2.0"
+  backend "local" { path = "terraform.tfstate" }
+}
+LOCAL
+    terraform -chdir="$plan_root" init -input=false -lockfile=readonly \
+      "-plugin-dir=$PWD/$prod/.terraform/providers" > "$work/local-init" 2>&1
+    terraform -chdir="$prod" state pull > "$plan_root/terraform.tfstate"
+    terraform -chdir="$plan_root" state mv \
+      module.seoul_vpc1.aws_cloudwatch_log_group.postgresql \
+      module.rds_cloud_log.aws_cloudwatch_log_group.postgresql > "$work/local-move" 2>&1
+    preview_plan || { echo '임시 사본의 계획도 실패했습니다.' | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+  else
+    # 오류의 상세 본문에는 입력값이 들어갈 수 있어 원인 분류만 공개한다.
+    jq -r 'select(.type == "diagnostic" and .diagnostic.severity == "error") | .diagnostic |
+      if (.summary | test("moved resource"; "i")) then "운영 state에 아직 반영되지 않은 자원 주소 이동이 있어 선택 계획이 차단됐습니다."
+      elif (.summary | test("state lock"; "i")) then "다른 실행이 state를 잠그고 있습니다."
+      elif (.summary | test("cannot be destroyed"; "i")) then "선택 계획에 삭제 보호 자원이 포함됐습니다."
+      elif ((.summary + .detail) | test("AccessDenied|UnauthorizedOperation"; "i")) then "Plan 역할이 필요한 AWS 정보를 읽을 수 없습니다."
+      elif (.range.filename // "" | endswith("inputs.tfvars")) then "운영 입력 파일을 확인하세요."
+      else "Terraform 구성 또는 provider 오류입니다." end' "$work/events" | sort -u | tee -a "$GITHUB_STEP_SUMMARY"
+    echo '계획 생성 실패. 보존 대상의 삭제 여부를 판정할 수 없습니다.' | tee -a "$GITHUB_STEP_SUMMARY"
+    exit 1
+  fi
 fi
 
 # 자원별 삭제 목록과 Terraform 최종 집계가 일치해야 0건 또는 통과로 표시한다.
