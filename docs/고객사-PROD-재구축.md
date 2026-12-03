@@ -20,16 +20,14 @@
 
 | 대상 | 기존 main으로 다시 apply하면 | #85로 다시 apply하면 |
 |---|---|---|
-| 빌드 서버 → DB | 새 서버가 예를 들어 `10.20.0.61`을 받아도 DB는 빌드 서버용 규칙에서 예전 `10.20.0.58`을 허용한다. 빌드 서버 쪽에는 두 DB 서브넷으로 가는 경로도 빠져 있었다. | 새 IP를 읽어 DB 보안 그룹과 응답 경로에 `10.20.0.61/32`를 넣는다. 빌드 서버 쪽에는 두 DB 서브넷으로 가는 경로가 생긴다. 요청과 응답이 모두 두 VPC 사이의 사설 연결을 탄다. |
+| 빌드 서버용 RDS 보안 규칙 | 고정 IP `10.20.0.58/32`를 허용한다. | 빌드 EC2가 새로 받은 IP 한 개를 기존 수신 규칙에 반영한다. 빌드 서브넷과 DB 사이에 전용 사설 경로를 추가하지 않는다. |
 | Grafana | 코드에 적힌 `10.20.0.20`을 요청했다. 기존 PROD에서 쓰는 주소와 달랐다. | 기존 PROD 설정은 `10.20.0.9`를 요청한다. 새 서버를 만들 때 이 IP가 비어 있어야 하며, 최초 설치 스크립트가 실행된다. 같은 IP를 써도 이전 디스크 내용은 돌아오지 않는다. |
 | RDS 데이터 | 새 DB 생성 시 `restore_snapshot_identifier`를 지정해야 해당 백업의 데이터로 시작했다. | 복원 방식은 같다. 이번 변경은 삭제 시 **남길** 백업 이름을 선택하게 한다. 다음 apply에서 그 백업으로 복구하려면 **읽을** 백업을 `restore_snapshot_identifier`로 지정해야 한다. 생략하면 이전 진료 데이터가 자동으로 채워지지 않는다. |
 | 도메인·정적 버킷·방화벽·Azure DR IP | 다른 고객에게 배포하려면 각 모듈에서 기존 PROD 값을 찾아 바꿔야 했다. | 사이트별 입력 파일 한 곳에서 지정한다. 서울 PROD 값은 자동으로 읽히므로 KDT5는 자기 설정으로 덮어써야 한다. 대상 도메인의 공개 DNS 영역이 있어야 하며, 기존 방화벽을 가져오는 `existing_waf_import_id`도 대상 계정에 맞춰야 한다. 가져올 방화벽이 없으면 `null`을 쓴다. |
-| 웹 파일 배포 | APP 저장소의 GitHub Actions에 S3 버킷명과 CloudFront 배포 ID가 직접 적혀 있었다. | Terraform이 현재 버킷명과 배포 ID를 AWS 설정 저장소(SSM)의 `/petclinic/prod/web-deploy`에 기록한다. APP 저장소의 GitHub Actions가 웹 배포 직전에 이 값을 읽도록 하는 변경은 [웹 배포 PR #7](https://github.com/bespinglobal-finalproject-kdt5/petclinic-app/pull/7)에 있다. 두 변경을 반영하면 새 버킷에 웹 파일을 올리고 새 CloudFront의 캐시를 갱신할 수 있다. |
+| 웹 파일 배포 | APP 저장소의 GitHub Actions는 배포 설정에 지정된 S3 버킷과 CloudFront를 사용한다. | 인프라를 재구축한 뒤 `terraform output -json web_deploy`에서 현재 버킷명과 CloudFront ID를 확인한다. 값이 바뀌었다면 다음 웹 배포 전에 GitHub Actions의 배포 대상과 권한을 맞춘다. |
 | EKS 배포 | 서브넷·IAM 역할·DB 접속 정보를 개별 출력에서 확인했다. | Terraform이 새 값을 `kubernetes_deploy` 출력에 모은다. Kubernetes 배포 설정에 이 값을 반영해 EKS의 WAS(백엔드)를 배포한다. |
 
-사용자가 보호자 목록을 열면 **EKS에서 실행 중인 WAS(백엔드)가 운영 DB(RDS)에 접속해** 보호자 정보를 읽는다. 백업을 복원한 뒤에는 복구 스크립트가 관리 EC2를 통해 RDS의 데이터를 확인한다. 빌드 테스트는 GitHub 러너에서 임시 PostgreSQL을 사용한다. [WAS DB 접속 설정](https://github.com/bespinglobal-finalproject-kdt5/kubernetes/blob/fe8cd62d4653af58c6267b0c4bf8b70098f14734/apps/was/deployment.yaml#L81-L91) · [빌드 테스트용 DB](https://github.com/bespinglobal-finalproject-kdt5/petclinic-app/blob/b541c61b1a2dbbef92a3149c332f723d4202599e/.github/workflows/was-build-image.yml#L111-L126) · [복구 스크립트](../.github/recovery/run.py) · [RDS 수신 규칙](../infra/envs/aws-prod/seoul-vpc1-service/rds-security-groups.tf)
-
-빌드 서버 예시에서 `/32`는 IP 한 개만 허용한다는 뜻이다. 아래 세 줄은 루트가 서버 IP를 읽어 DB 쪽 설정에 전달하는 흐름이다. [루트 모듈](../infra/envs/aws-prod/main.tf) · [DB 보안 그룹](../infra/envs/aws-prod/seoul-vpc1-service/rds-security-groups.tf) · [DB 응답 경로](../infra/envs/aws-prod/seoul-vpc1-service/main.tf)
+사용자가 보호자 목록을 열면 **EKS에서 실행 중인 WAS(백엔드)가 운영 DB(RDS)에 접속해** 보호자 정보를 읽는다. 백업을 복원한 뒤에는 복구 스크립트가 관리 EC2를 통해 RDS의 데이터를 확인한다. 빌드 테스트는 GitHub 러너에서 임시 PostgreSQL을 사용한다. 따라서 빌드 EC2 전용 경로를 만들 필요가 없다. 아래 `/32`는 기존 보안 그룹 규칙에 지정하는 IP 한 개를 뜻한다. [WAS DB 접속 설정](https://github.com/bespinglobal-finalproject-kdt5/kubernetes/blob/fe8cd62d4653af58c6267b0c4bf8b70098f14734/apps/was/deployment.yaml#L81-L91) · [빌드 테스트용 DB](https://github.com/bespinglobal-finalproject-kdt5/petclinic-app/blob/b541c61b1a2dbbef92a3149c332f723d4202599e/.github/workflows/was-build-image.yml#L111-L126) · [복구 스크립트](../.github/recovery/run.py) · [RDS 수신 규칙](../infra/envs/aws-prod/seoul-vpc1-service/rds-security-groups.tf)
 
 ```hcl
 # 기존 DB 보안 그룹. 새 서버가 .61을 받아도 접속 허용 대상은 .58이다.
@@ -47,9 +45,8 @@ cidr_ipv4 = var.build_host_cidr
 ## 반영 순서
 
 1. 계정과 backend를 먼저 대조한다. 현재 PROD의 계정은 `723926525504`이고 workload key는 `petclinic/aws-prod/terraform.tfstate`다. 운영 입력에는 기존 AZ 순서·관리자·트래픽 플래그를 유지한다.
-2. bootstrap의 `web_deploy_role_arn`에 APP 저장소의 GitHub Actions가 웹 배포에 사용하는 IAM 역할의 ARN을 넣고 bootstrap plan을 검토한다. PR Plan 역할이 해당 인라인 정책과 비밀이 없는 SSM 파라미터를 읽게 된다.
-3. workload plan에서 Grafana 교체나 기존 리소스 삭제가 있는지 확인한다. 이 코드에서 의도한 생성은 웹 배포용 SSM 파라미터와 IAM 인라인 정책이고, 네트워크 변경은 빌드·DB 서브넷의 라우팅 테이블이다. 추가 변경이 있다면 실제 운영값과 차이를 확인한 뒤 적용한다.
-4. 승인된 운영 배포로 SSM 항목과 읽기 권한을 먼저 만든다. APP 저장소의 GitHub Actions 환경(`s3-deploy`)에 `WEB_DEPLOY_PARAMETER=/petclinic/prod/web-deploy`를 설정하고 웹 배포 변경을 반영한다. 다음 웹 배포부터 GitHub Actions가 해당 경로에서 버킷명과 CloudFront ID를 읽는다.
-5. EKS에 WAS를 배포할 때는 `terraform output -json kubernetes_deploy`로 DB 주소와 서브넷 등 Kubernetes 배포 설정에 넣을 값을 확인한다.
+2. workload plan에서 Grafana 교체와 기존 자원 삭제 여부를 확인한다. 빌드 EC2와 DB 사이의 전용 경로, 웹 배포용 SSM 항목, 그 항목을 읽는 전용 IAM 정책이 생성 대상으로 나오면 계획을 다시 확인한다.
+3. 승인된 인프라 배포 후 `terraform output -json web_deploy`로 정적 웹 파일을 올릴 버킷과 캐시를 갱신할 CloudFront ID를 확인한다.
+4. EKS에 WAS를 배포할 때는 `terraform output -json kubernetes_deploy`로 DB 주소와 서브넷 등 Kubernetes 배포 설정에 넣을 값을 확인한다.
 
 이 PR의 검증 범위는 기존 PROD의 인프라 변경 계획이다. 빈 계정 설치, 운영 전체 해체, 백업에서의 실제 데이터 복원은 별도 리허설 대상이다.
