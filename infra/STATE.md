@@ -1,6 +1,6 @@
 # Terraform 실행과 state 관리
 
-GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검증 및 AWS·Azure mock plan 테스트를 실행한다. CI는 클라우드 자격 증명 없이 동작한다. 실제 `plan`과 `apply`는 배포 권한을 부여받은 담당자가 해당 환경에서 실행한다.
+GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검증 및 AWS·Azure mock plan 테스트를 실행한다. 이 검사는 클라우드 자격 증명 없이 동작한다. 별도의 Terraform Plan 워크플로는 같은 저장소의 인프라 변경 PR에서 OIDC로 로그인해 AWS·Azure 공유 state 기준의 계획을 계산한다.
 
 | 작업 폴더 | 공유 state |
 |---|---|
@@ -8,6 +8,21 @@ GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검�
 | `envs/azure-dr/` | Korea Central · 스토리지 계정 `stpetclinicdrtfstate` · 컨테이너 `tfstate` · Blob `petclinic/azure-dr/terraform.tfstate` (버전 관리·Blob lease 잠금) |
 
 개인·브랜치·모듈별 운영 state는 만들지 않는다. State는 DB 백업이 아니며 비밀 값이 들어갈 수 있다. state, 백업, plan은 Git·PR에 올리지 않는다. `.terraform.lock.hcl`은 provider 버전 기록이므로 커밋한다.
+
+## 운영 state는 어디에 두는가?
+
+**AWS PROD는 S3, Azure DR은 Azure Blob을 계속 사용한다.** 예를 들어 빌드 서버를 다시 만들면 Terraform은 새 EC2 ID를 state에 기록한다. 다음 작업자가 자기 PC에서 plan을 실행해도 GitHub Actions와 같은 원격 state를 읽어야 어느 EC2가 현재 관리 대상인지 알 수 있다. 로컬에서 Terraform 명령을 실행해도 현재 backend 설정을 사용하면 state는 원격에 저장된다.
+
+| 위치 | 두 사람이 동시에 작업하면 | 파일 손실·노출 관점 | PetClinic에서의 용도 |
+|---|---|---|---|
+| AWS S3 | `use_lockfile = true`로 같은 state의 쓰기 작업을 조율한다. | IAM으로 접근을 제한하고, 버전 관리된 객체의 이전 버전을 확인할 수 있다. | AWS PROD 팀과 Actions가 공유한다. |
+| Azure Blob | Terraform이 Blob lease로 같은 state를 잠근다. | Entra ID·역할로 접근을 제한하고, 버전 관리와 일시 삭제 복구를 사용한다. | Azure DR 팀과 Actions가 공유한다. |
+| 로컬 디스크 | 파일 잠금은 같은 파일에서만 작동한다. 다른 PC나 Actions 러너가 가진 사본까지 잠그지 못한다. | PC 분실·러너 종료 시 최신 기록을 잃을 수 있다. | 실제 운영 자원과 분리한 일회성 실습에 적합하다. |
+| Git 저장소 | 브랜치마다 사본이 생긴다. Git 병합은 클라우드에서 이미 진행 중인 Terraform 작업을 잠그지 못한다. | 비밀 값이 커밋 기록과 복제본에 남을 수 있고, 충돌한 state를 수동 병합하면 자원과 ID의 연결이 틀어질 수 있다. | Terraform 소스·모듈·워크플로와 provider 버전 파일 `.terraform.lock.hcl`을 관리한다. |
+
+**재구축 시** 서버를 삭제해도 별도로 관리하는 state 저장소는 보존한다. 다시 배포할 때 같은 backend와 key로 연결한다. 과거 state 버전을 복원하는 일은 Terraform의 관리 기록을 되돌리는 작업이다. 삭제된 DB 행은 RDS 스냅샷에서, 정적 웹 파일은 보관한 파일에서 복원해야 한다.
+
+이 선택에는 state 복사나 마이그레이션이 필요 없다. [AWS backend 설정](envs/aws-prod/backend.tf) · [Azure backend 설정](envs/azure-dr/backend.tf) · [Terraform 원격 state](https://developer.hashicorp.com/terraform/language/state/remote) · [S3 잠금](https://developer.hashicorp.com/terraform/language/backend/s3) · [Azure Blob 잠금](https://developer.hashicorp.com/terraform/language/backend/azurerm)
 
 ## Azure DR backend와 팀 접근
 
