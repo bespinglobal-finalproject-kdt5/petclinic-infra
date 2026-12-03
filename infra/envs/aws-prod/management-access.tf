@@ -20,22 +20,19 @@ resource "aws_iam_role_policy" "management_eks" {
   })
 }
 
-# [추가] infra/envs/aws-prod/management-access.tf 하단
-# 쿠버네티스 관리 서버가 액세스 키 없이 인스턴스 역할로만 /petclinic/prod/k8s/* 파라미터를 읽도록 허용
+# 관리 EC2에서 해당 환경의 설정을 경로로 한 번에 조회할 때 사용한다.
 resource "aws_iam_role_policy" "management_k8s_handoff_read" {
-  name = "petclinic-prod-k8s-handoff-read"
+  name = "petclinic-${var.environment}-k8s-handoff-read"
   role = module.seoul_vpc2.management_role_name
-
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect = "Allow"
-      Action = [
-        "ssm:GetParameter",
-        "ssm:GetParameters",
-        "ssm:GetParametersByPath"
+      Action = "ssm:GetParametersByPath"
+      Resource = [
+        "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter${local.kubernetes_parameter_path}",
+        "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter${local.kubernetes_parameter_path}/*"
       ]
-      Resource = "arn:aws:ssm:${var.aws_region}:${var.aws_account_id}:parameter/petclinic/prod/k8s/*"
     }]
   })
 }

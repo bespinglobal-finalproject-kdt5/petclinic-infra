@@ -27,6 +27,7 @@ locals {
     "gateway/certificate-arn"  = local.kubernetes_deploy.certificate_arn
     "controllers/lbc-role-arn" = local.kubernetes_deploy.lbc_role
     "controllers/ca-role-arn"  = local.kubernetes_deploy.ca_role
+    "management/instance-id"   = module.seoul_vpc2.management_instance_id
     "db/host"                  = local.kubernetes_deploy.db.host
     "db/port"                  = tostring(local.kubernetes_deploy.db.port)
     "db/name"                  = local.kubernetes_deploy.db.name

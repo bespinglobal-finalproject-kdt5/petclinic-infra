@@ -47,10 +47,3 @@ output "db_connection" {
     name = aws_db_instance.petclinic.db_name
   }
 }
-
-# [추가] infra/envs/aws-prod/seoul-vpc1-service/outputs.tf
-# 재구축 시 K8s was-db-config(SPRING_DATASOURCE_URL)에 자동 전달하기 위한 RDS 호스트 출력
-output "rds_endpoint" {
-  description = "RDS PostgreSQL endpoint hostname."
-  value       = aws_db_instance.petclinic.address
-}
