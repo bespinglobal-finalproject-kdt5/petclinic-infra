@@ -54,7 +54,7 @@
 
 11월 30일 공개 전환 후 요청은 Route 53 → CloudFront → HTTPS VPC Origin → 기존 EKS 내부 ALB로 전달된다. `cloudfront_enabled = true`일 때 웹과 API 경로 모두 `Managed-AllViewer`로 서비스 도메인의 Host 헤더를 전달한다. 전환 후 `https://mission-critical.site/`에서 PetClinic HTML을, `/petclinic/api/vets`에서 JSON을 각각 HTTP 200으로 확인했다. [배포 설정](cloudfront/cloudfront.tf) · [VPC Origin](cloudfront/vpc-origin.tf)
 
-운영에서는 로컬 tfvars의 기존 `eks_alb_arn`을 유지한다. 새 환경에서 내부 ALB를 만들기 전에는 `cloudfront_enabled = false`로 지정하고 ARN을 생략한다. ALB가 준비되면 ARN을 입력해 비활성 상태에서 VPC Origin을 먼저 준비할 수 있다. 공개 전환 시에는 같은 ARN을 유지하고 `cloudfront_enabled = true`로 설정한다. 서울 ALB 인증서, 미국 동부 뷰어 인증서와 공통 DNS 검증 CNAME에는 삭제 보호가 설정돼 있다. [인증서](cloudfront/acm.tf) · [운영 변수 예시](terraform.tfvars.example)
+운영에서는 로컬 tfvars의 기존 `eks_alb_arn`을 유지한다. 새 환경에서 내부 ALB를 만들기 전에는 `cloudfront_enabled = false`로 지정하고 ARN을 생략한다. ALB가 준비되면 ARN을 입력해 비활성 상태에서 VPC Origin을 먼저 준비할 수 있다. 공개 전환 시에는 같은 ARN을 유지하고 `cloudfront_enabled = true`로 설정한다. 서비스 전체를 삭제하면 공개 DNS 영역, 서울 ALB 인증서, 미국 동부 뷰어 인증서와 공통 검증 CNAME도 삭제 대상이다. 새 영역을 만들면 도메인 등록처 또는 상위 DNS에서 새 네임서버로 위임해야 인증서 검증이 끝난다. [인증서](cloudfront/acm.tf) · [운영 변수 예시](terraform.tfvars.example)
 
 ### 정적 파일을 S3로 전환하는 순서
 
