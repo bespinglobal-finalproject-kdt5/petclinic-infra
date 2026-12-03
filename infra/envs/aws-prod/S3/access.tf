@@ -8,8 +8,8 @@ locals {
 }
 
 resource "aws_s3_bucket" "access" {
-  bucket        = local.access_bucket_name                                      # CF·ALB 액세스 로그를 둘 버킷.
-  force_destroy = false                                                         # 객체가 있으면 Terraform으로 버킷을 지우지 않는다.
+  bucket        = local.access_bucket_name # CF·ALB 액세스 로그를 둘 버킷.
+  force_destroy = var.log_buckets_force_destroy
   tags          = merge(local.access_tags, { Name = local.access_bucket_name }) # Name 태그를 버킷 이름과 맞춘다.
 }
 

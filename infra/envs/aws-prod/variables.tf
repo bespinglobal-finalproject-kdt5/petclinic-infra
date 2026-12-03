@@ -172,6 +172,13 @@ variable "final_snapshot_identifier" {
   }
 }
 
+variable "log_buckets_force_destroy" {
+  description = "서비스 로그 버킷 4개를 철거할 때 객체와 과거 버전도 삭제한다. 철거 전 일반 apply로 먼저 반영한다."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 # Azure DR의 출발지 주소 하나를 두 보안 규칙에 전달한다. 잘못된 IPv4 형식은 배포 전에 걸러낸다.
 variable "azure_dr_nat_public_ip" {
   description = "Public IPv4 address of the approved Azure DR peer for both existing ingress rules."

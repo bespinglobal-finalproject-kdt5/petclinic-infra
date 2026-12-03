@@ -8,8 +8,9 @@ run "cloudtrail_trails_write_only_to_lock_bucket" {
   }
 
   variables {
-    eks_log_group_name = "/aws/eks/petclinic-test/cluster"
-    grafana_role_name  = "petclinic-test-grafana"
+    log_buckets_force_destroy = true
+    eks_log_group_name        = "/aws/eks/petclinic-test/cluster"
+    grafana_role_name         = "petclinic-test-grafana"
   }
 
   override_data {
@@ -139,5 +140,13 @@ run "cloudtrail_trails_write_only_to_lock_bucket" {
   assert {
     condition     = aws_lambda_function.eks_split.handler == "eks_log_split.handler"
     error_message = "Split EKS control-plane streams in Lambda before they reach S3."
+  }
+
+  assert {
+    condition = (
+      aws_s3_bucket.audit_lock.force_destroy && aws_s3_bucket.sql_audit.force_destroy &&
+      aws_s3_bucket.archive.force_destroy && aws_s3_bucket.access.force_destroy
+    )
+    error_message = "Teardown must remove all versions from the four service log buckets."
   }
 }

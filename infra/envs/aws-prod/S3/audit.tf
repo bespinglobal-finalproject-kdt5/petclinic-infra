@@ -19,8 +19,8 @@ locals {
 #################### CloudTrail bucket ####################
 
 resource "aws_s3_bucket" "audit_lock" {
-  bucket              = local.audit_bucket                                     # cloudtrail-mgmt/ 와 cloudtrail-data/ 만 담는 버킷.
-  force_destroy       = false                                                  # 객체가 있으면 Terraform으로 버킷을 지우지 않는다.
+  bucket              = local.audit_bucket # cloudtrail-mgmt/ 와 cloudtrail-data/ 만 담는 버킷.
+  force_destroy       = var.log_buckets_force_destroy
   object_lock_enabled = false                                                  # 잠금 모드는 켜지 않는다. 컴플라이언스 설명은 Notion에만 둔다.
   tags                = merge(local.audit_tags, { Name = local.audit_bucket }) # Name 태그를 버킷 이름과 맞춘다.
 }

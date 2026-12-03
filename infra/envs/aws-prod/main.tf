@@ -72,6 +72,8 @@ module "audit" {
   eks_log_group_name = module.eks.cluster_log_group_name   # EKS api·audit·authenticator 로그 그룹.
   grafana_role_name  = module.seoul_vpc2.grafana_role_name # 관리 VPC Grafana EC2 역할.
   rds_log_group_name = module.rds_cloud_log.postgresql_log_group_name
+
+  log_buckets_force_destroy = var.log_buckets_force_destroy
 }
 
 module "connectivity" {

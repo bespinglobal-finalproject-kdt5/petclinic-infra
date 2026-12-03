@@ -7,8 +7,8 @@ locals {
 }
 
 resource "aws_s3_bucket" "sql_audit" {
-  bucket              = local.sql_audit_bucket                                         # pgaudit와 kubectl audit만 담는 버킷.
-  force_destroy       = false                                                          # 객체가 있으면 Terraform으로 버킷을 지우지 않는다.
+  bucket              = local.sql_audit_bucket # pgaudit와 kubectl audit만 담는 버킷.
+  force_destroy       = var.log_buckets_force_destroy
   object_lock_enabled = false                                                          # 잠금 모드는 켜지 않는다. 컴플라이언스 설명은 Notion에만 둔다.
   tags                = merge(local.sql_audit_tags, { Name = local.sql_audit_bucket }) # Name 태그를 버킷 이름과 맞춘다.
 }

@@ -5,6 +5,9 @@ aws_account_id     = "123456789012"
 aws_region         = "ap-northeast-2"
 availability_zones = ["ap-northeast-2a", "ap-northeast-2c"]
 
+# 로그 버킷 4개를 비우고 삭제할 때만 일반 apply에서 먼저 true로 설정한다.
+log_buckets_force_destroy = false
+
 # Required: set admin_principal_arns in your local tfvars to the list of approved EKS administrator ARNs.
 
 # Example Seoul builds for Kubernetes 1.36. Review with the EKS operator before use.

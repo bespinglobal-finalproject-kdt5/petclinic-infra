@@ -9,8 +9,8 @@ locals {
 }
 
 resource "aws_s3_bucket" "archive" {
-  bucket        = local.archive_bucket_name                                       # CloudWatch Logs를 나중에 모아 둘 보관 버킷.
-  force_destroy = false                                                           # 객체가 있으면 Terraform으로 버킷을 지우지 않는다.
+  bucket        = local.archive_bucket_name # CloudWatch Logs를 나중에 모아 둘 보관 버킷.
+  force_destroy = var.log_buckets_force_destroy
   tags          = merge(local.archive_tags, { Name = local.archive_bucket_name }) # Name 태그를 버킷 이름과 맞춘다.
 }
 

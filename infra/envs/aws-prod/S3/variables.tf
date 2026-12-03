@@ -1,3 +1,10 @@
+variable "log_buckets_force_destroy" {
+  description = "서비스 로그 버킷 4개를 철거할 때 객체와 과거 버전도 삭제한다. 철거 전 일반 apply로 먼저 반영한다."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "eks_log_group_name" {
   type        = string                                                                   # 문자열로 받는다.
   description = "EKS 컨트롤 플레인 CloudWatch Logs 그룹 이름. api·audit·authenticator가 이 그룹에 쌓인다." # 루트 main.tf가 cluster.tf 로그 그룹 이름을 넘긴다.
