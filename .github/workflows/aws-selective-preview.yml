@@ -1,0 +1,50 @@
+name: AWS selective deletion preview
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/aws-selective-preview.yml"
+      - ".github/scripts/aws-selective-preview.sh"
+  workflow_dispatch:
+    inputs:
+      server:
+        description: "삭제 영향을 확인할 서버"
+        type: choice
+        required: true
+        options: [build, grafana]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  preview:
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    environment: terraform-plan
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # PR에서는 두 예시를 각각 검토하고, 수동 실행은 선택한 서버만 조회한다.
+      matrix:
+        server: ${{ fromJSON(inputs.server && format('["{0}"]', inputs.server) || '["build","grafana"]') }}
+    name: Preview ${{ matrix.server }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: "1.12.2"
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ap-northeast-2
+          allowed-account-ids: "723926525504"
+      - name: Initialize Seoul PROD
+        run: terraform -chdir=infra/envs/aws-prod init -input=false -lockfile=readonly
+      - name: Inspect deletion plan
+        env:
+          TF_VARS: ${{ secrets.AWS_TF_VARS }}
+          PREVIEW_SERVER: ${{ matrix.server }}
+        run: bash .github/scripts/aws-selective-preview.sh "$PREVIEW_SERVER"
