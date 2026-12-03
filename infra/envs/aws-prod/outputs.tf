@@ -108,9 +108,8 @@ output "eks_manual_values" {
   }
 }
 
-# 클러스터를 다시 만들면 서브넷 ID나 인증서 ARN이 달라질 수 있다. KUBER 배포 설정을 만들 때 이 출력에서 한 번에 읽는다.
-output "kubernetes_deploy" {
-  value = {
+locals {
+  kubernetes_deploy = {
     account_id      = var.aws_account_id
     region          = var.aws_region
     cluster_name    = module.eks.cluster_name
@@ -123,6 +122,10 @@ output "kubernetes_deploy" {
     db              = module.seoul_vpc1.db_connection
   }
 }
+output "kubernetes_deploy" {
+  value = local.kubernetes_deploy
+}
+
 locals {
   # 운영자가 재구축 후 웹 파일을 올릴 버킷과 캐시를 갱신할 CloudFront ID를 한 번에 확인한다.
   web_deploy = {
