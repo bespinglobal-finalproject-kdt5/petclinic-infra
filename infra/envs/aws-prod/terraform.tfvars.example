@@ -27,3 +27,7 @@ serve_spa_from_s3 = false
 
 # Grafana login (admin). Copy to local terraform.tfvars only; do not commit the real value.
 grafana_admin_password = "change-me"
+
+# 철거 전 고유한 최종 백업 이름과 rds_deletion_protection = false를 일반 apply로 먼저 반영한다.
+# 재구축 때 restore_snapshot_identifier에 그 백업 이름을 지정하고 삭제 보호는 true로 복구한다.
+rds_deletion_protection = true

@@ -19,6 +19,8 @@ module "seoul_vpc1" {
   azure_dr_nat_public_ip = var.azure_dr_nat_public_ip
   # 빌드 서버를 다시 만들면 사설 IP가 바뀔 수 있다. EC2가 받은 주소에 /32를 붙여 DB 접근 범위를 한 대로 좁힌다.
   build_host_cidr = "${module.seoul_vpc2.build_private_ip}/32"
+
+  rds_deletion_protection = var.rds_deletion_protection
   # DB 삭제 전에 남길 백업 이름은 운영자가 정한다. 이전 백업과 이름이 겹치면 이 입력만 바꿀 수 있다.
   final_snapshot_identifier   = var.final_snapshot_identifier
   db_master_password          = var.db_master_password

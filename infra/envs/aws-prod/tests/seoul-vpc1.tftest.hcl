@@ -22,9 +22,18 @@ run "service_network" {
     # 예전 고정 IP와 다른 주소를 줘서 RDS 수신 규칙이 현재 빌드 IP를 사용하는지 확인한다.
     build_host_cidr           = "10.20.0.61/32"
     final_snapshot_identifier = "petclinic-final-test"
+    rds_deletion_protection   = false
     management_host_cidr      = "10.20.0.19/32"
     postgresql_log_group_name = "/aws/rds/instance/petclinic-db/postgresql"
     upgrade_log_group_name    = "/aws/rds/instance/petclinic-db/upgrade"
+  }
+
+  assert {
+    condition = (
+      !aws_db_instance.petclinic.deletion_protection && !aws_db_instance.petclinic.skip_final_snapshot &&
+      aws_db_instance.petclinic.final_snapshot_identifier == var.final_snapshot_identifier
+    )
+    error_message = "Disabling deletion protection must retain the named final snapshot."
   }
 
   assert {

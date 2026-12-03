@@ -160,6 +160,13 @@ variable "web_acl_name" {
   description = "Physical name and metric name of the CloudFront web ACL."
 }
 
+variable "rds_deletion_protection" {
+  description = "DB 철거 전 일반 apply로 false를 반영한다. 삭제 시 최종 스냅샷은 항상 생성한다."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
 # RDS는 같은 이름으로 최종 백업을 두 번 만들 수 없다. 삭제할 때 아직 쓰지 않은 이름을 지정할 수 있게 한다.
 variable "final_snapshot_identifier" {
   description = "Unused final RDS snapshot name reserved for this rebuild generation."
