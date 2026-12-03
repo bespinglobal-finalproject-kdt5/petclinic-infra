@@ -172,7 +172,7 @@ data "aws_cloudwatch_log_groups" "log_split" {
 
 resource "aws_cloudwatch_log_group" "log_split" {
   name              = local.log_split_group_name
-  retention_in_days = 7
+  retention_in_days = 8
 }
 
 resource "aws_lambda_function" "eks_split" {
