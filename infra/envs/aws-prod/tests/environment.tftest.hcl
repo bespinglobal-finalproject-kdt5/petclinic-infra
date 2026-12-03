@@ -190,7 +190,10 @@ run "kubernetes_ssm_contract" {
   override_resource {
     target          = module.seoul_vpc2.module.server.aws_instance.management
     override_during = plan
-    values          = { id = "i-0123456789abcdef0" }
+    values = {
+      id         = "i-0123456789abcdef0"
+      private_ip = "10.20.0.19"
+    }
   }
 
   assert {
