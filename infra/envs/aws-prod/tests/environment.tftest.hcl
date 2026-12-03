@@ -187,9 +187,22 @@ run "kubernetes_ssm_contract" {
     environment                        = "customer"
     kubernetes_deploy_reader_role_name = "kubernetes-deployer"
   }
+  override_resource {
+    target          = module.seoul_vpc2.module.server.aws_instance.management
+    override_during = plan
+    values = {
+      id         = "i-0123456789abcdef0"
+      private_ip = "10.20.0.19"
+    }
+  }
+
   assert {
     condition = (
-      length(aws_ssm_parameter.kubernetes) == 12 &&
+      length(aws_ssm_parameter.kubernetes) == 13 &&
+      aws_ssm_parameter.kubernetes["management/instance-id"].name == "/petclinic/customer/kubernetes/management/instance-id" &&
+      aws_ssm_parameter.kubernetes["management/instance-id"].value == "i-0123456789abcdef0" &&
+      jsondecode(aws_iam_role_policy.management_k8s_handoff_read.policy).Statement[0].Resource[0] ==
+      "arn:aws:ssm:ap-northeast-2:123456789012:parameter/petclinic/customer/kubernetes" &&
       aws_ssm_parameter.kubernetes["gateway/subnet-ids"].type == "StringList" &&
       aws_ssm_parameter.kubernetes["db/host"].name == "/petclinic/customer/kubernetes/db/host" &&
       aws_iam_role_policy.kubernetes_parameters[0].role == "kubernetes-deployer" &&
