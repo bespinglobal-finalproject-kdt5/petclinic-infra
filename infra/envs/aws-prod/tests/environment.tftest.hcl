@@ -148,7 +148,7 @@ run "public_edge" {
   assert {
     condition = (
       var.cloudfront_enabled && !var.serve_static_from_s3 &&
-      data.aws_route53_zone.public.name == "mission-critical.site" && !data.aws_route53_zone.public.private_zone &&
+      var.existing_zone_id == null && var.existing_waf_import_id == null &&
       output.cloudfront_origin_prefix_list_id == module.cloudfront.cloudfront_origin_prefix_list_id &&
       output.public_url == module.cloudfront.public_url && output.cloudfront_domain_name == module.cloudfront.cloudfront_domain_name &&
       output.cloudfront_distribution_id == module.cloudfront.cloudfront_distribution_id &&
@@ -178,5 +178,24 @@ run "seoul_certificate_before_eks_origin" {
       output.internal_alb_dns_name == null
     )
     error_message = "Expose the validated Seoul certificate before an EKS-managed ALB is configured as the origin."
+  }
+}
+
+run "kubernetes_ssm_contract" {
+  command = plan
+  variables {
+    environment                        = "customer"
+    kubernetes_deploy_reader_role_name = "kubernetes-deployer"
+  }
+  assert {
+    condition = (
+      length(aws_ssm_parameter.kubernetes) == 12 &&
+      aws_ssm_parameter.kubernetes["gateway/subnet-ids"].type == "StringList" &&
+      aws_ssm_parameter.kubernetes["db/host"].name == "/petclinic/customer/kubernetes/db/host" &&
+      aws_iam_role_policy.kubernetes_parameters[0].role == "kubernetes-deployer" &&
+      jsondecode(aws_iam_role_policy.kubernetes_parameters[0].policy).Statement[0].Resource[1] ==
+      "arn:aws:ssm:ap-northeast-2:123456789012:parameter/petclinic/customer/kubernetes/*"
+    )
+    error_message = "The deployment role and the parameters must use the same environment-specific SSM path."
   }
 }

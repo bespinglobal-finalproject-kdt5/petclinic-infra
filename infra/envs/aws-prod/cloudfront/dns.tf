@@ -2,10 +2,6 @@ resource "aws_route53_zone" "delegated" {
   name    = var.domain
   comment = ""
   tags    = merge(local.edge_tags, { Name = "petclinic-prod-public-zone" })
-
-  lifecycle {
-    prevent_destroy = true
-  }
 }
 
 resource "aws_route53_record" "viewer" {

@@ -18,8 +18,13 @@ variable "aws_region" {
 }
 
 variable "environment" {
-  type    = string
-  default = "prod"
+  type     = string
+  default  = "prod"
+  nullable = false
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{0,39}$", var.environment))
+    error_message = "Use a single environment name of up to 40 lowercase letters, digits or hyphens."
+  }
 }
 
 variable "static_bucket_name" {
@@ -42,4 +47,19 @@ variable "distribution_id" {
     condition     = var.distribution_id == null || can(regex("^[A-Z0-9]+$", var.distribution_id))
     error_message = "Use a CloudFront distribution ID."
   }
+}
+
+variable "plan_oidc_subject" {
+  description = "Exact GitHub OIDC subject allowed to use the terraform-plan role."
+  type        = string
+  default     = "repo:bespinglobal-finalproject-kdt5@358798226/petclinic-infra@1464342666:environment:terraform-plan"
+}
+
+variable "web_deploy_identity" {
+  description = "Optional web deployment role to create in a new account. Leave null for an externally managed existing role."
+  type = object({
+    name         = string
+    oidc_subject = string
+  })
+  default = null
 }
