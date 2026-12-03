@@ -24,9 +24,10 @@
 | Grafana | 코드에 적힌 `10.20.0.20`을 요청했다. 기존 PROD에서 쓰는 주소와 달랐다. | 기존 PROD 설정은 `10.20.0.9`를 요청한다. 새 서버를 만들 때 이 IP가 비어 있어야 하며, 최초 설치 스크립트가 실행된다. 같은 IP를 써도 이전 디스크 내용은 돌아오지 않는다. |
 | RDS 데이터 | 새 DB 생성 시 `restore_snapshot_identifier`를 지정해야 해당 백업의 데이터로 시작했다. | 복원 방식은 같다. 이번 변경은 삭제 시 **남길** 백업 이름을 선택하게 한다. 다음 apply에서 그 백업으로 복구하려면 **읽을** 백업을 `restore_snapshot_identifier`로 지정해야 한다. 생략하면 이전 진료 데이터가 자동으로 채워지지 않는다. |
 | 도메인·정적 버킷·방화벽·Azure DR IP | 다른 고객에게 배포하려면 각 모듈에서 기존 PROD 값을 찾아 바꿔야 했다. | 사이트별 입력 파일 한 곳에서 지정한다. 서울 PROD 값은 자동으로 읽히므로 KDT5는 자기 설정으로 덮어써야 한다. 대상 도메인의 공개 DNS 영역이 있어야 하며, 기존 방화벽을 가져오는 `existing_waf_import_id`도 대상 계정에 맞춰야 한다. 가져올 방화벽이 없으면 `null`을 쓴다. |
-| APP과 Kubernetes 배포 | 버킷명·CloudFront ID 등은 개별 출력으로 확인할 수 있었지만 APP이 같은 경로에서 배포 정보를 읽는 기능은 없었다. | 새 CloudFront ID와 버킷명을 같은 SSM 경로에 게시하고, 새 서브넷·IAM 역할·DB 주소는 `kubernetes_deploy` 출력으로 묶는다. APP이 그 경로를 읽고 KUBER가 새 값으로 다시 배포해야 실제 서비스에 반영된다. 정적 웹 파일도 새 버킷에 배포하거나 복구해야 한다. |
+| 웹 파일 배포 | APP 저장소의 GitHub Actions에 S3 버킷명과 CloudFront 배포 ID가 직접 적혀 있었다. | Terraform이 현재 버킷명과 배포 ID를 AWS 설정 저장소(SSM)의 `/petclinic/prod/web-deploy`에 기록한다. APP 저장소의 GitHub Actions가 웹 배포 직전에 이 값을 읽도록 하는 변경은 [웹 배포 PR #7](https://github.com/bespinglobal-finalproject-kdt5/petclinic-app/pull/7)에 있다. 두 변경을 반영하면 새 버킷에 웹 파일을 올리고 새 CloudFront의 캐시를 갱신할 수 있다. |
+| EKS 배포 | 서브넷·IAM 역할·DB 접속 정보를 개별 출력에서 확인했다. | Terraform이 새 값을 `kubernetes_deploy` 출력에 모은다. Kubernetes 배포 설정에 이 값을 반영해 EKS의 WAS(백엔드)를 배포한다. |
 
-운영 앱은 EKS의 WAS에서 RDS로 연결한다. 빌드 테스트는 GitHub 러너에서 임시 PostgreSQL을 사용하고, 복구 작업은 관리 EC2를 통해 RDS에 접속한다. 따라서 빌드 EC2 전용 경로를 만들 필요가 없다. 아래 `/32`는 기존 보안 그룹 규칙에 지정하는 IP 한 개를 뜻한다. [WAS DB 접속 설정](https://github.com/bespinglobal-finalproject-kdt5/kubernetes/blob/fe8cd62d4653af58c6267b0c4bf8b70098f14734/apps/was/deployment.yaml#L81-L91) · [빌드 테스트용 DB](https://github.com/bespinglobal-finalproject-kdt5/petclinic-app/blob/b541c61b1a2dbbef92a3149c332f723d4202599e/.github/workflows/was-build-image.yml#L111-L126) · [복구 스크립트](../.github/recovery/run.py) · [RDS 수신 규칙](../infra/envs/aws-prod/seoul-vpc1-service/rds-security-groups.tf)
+사용자가 보호자 목록을 열면 **EKS에서 실행 중인 WAS(백엔드)가 운영 DB(RDS)에 접속해** 보호자 정보를 읽는다. 백업을 복원한 뒤에는 복구 스크립트가 관리 EC2를 통해 RDS의 데이터를 확인한다. 빌드 테스트는 GitHub 러너에서 임시 PostgreSQL을 사용한다. 따라서 빌드 EC2 전용 경로를 만들 필요가 없다. 아래 `/32`는 기존 보안 그룹 규칙에 지정하는 IP 한 개를 뜻한다. [WAS DB 접속 설정](https://github.com/bespinglobal-finalproject-kdt5/kubernetes/blob/fe8cd62d4653af58c6267b0c4bf8b70098f14734/apps/was/deployment.yaml#L81-L91) · [빌드 테스트용 DB](https://github.com/bespinglobal-finalproject-kdt5/petclinic-app/blob/b541c61b1a2dbbef92a3149c332f723d4202599e/.github/workflows/was-build-image.yml#L111-L126) · [복구 스크립트](../.github/recovery/run.py) · [RDS 수신 규칙](../infra/envs/aws-prod/seoul-vpc1-service/rds-security-groups.tf)
 
 ```hcl
 # 기존 DB 보안 그룹. 새 서버가 .61을 받아도 접속 허용 대상은 .58이다.
@@ -44,8 +45,9 @@ cidr_ipv4 = var.build_host_cidr
 ## 반영 순서
 
 1. 계정과 backend를 먼저 대조한다. 현재 PROD의 계정은 `723926525504`이고 workload key는 `petclinic/aws-prod/terraform.tfstate`다. 운영 입력에는 기존 AZ 순서·관리자·트래픽 플래그를 유지한다.
-2. bootstrap의 `web_deploy_role_arn`에 APP의 실제 역할 ARN을 넣고 bootstrap plan을 검토한다. PR Plan 역할이 해당 인라인 정책과 비밀이 없는 SSM 파라미터를 읽게 된다.
+2. bootstrap의 `web_deploy_role_arn`에 APP 저장소의 GitHub Actions가 웹 배포에 사용하는 IAM 역할의 ARN을 넣고 bootstrap plan을 검토한다. PR Plan 역할이 해당 인라인 정책과 비밀이 없는 SSM 파라미터를 읽게 된다.
 3. workload plan에서 Grafana 교체와 기존 자원 삭제 여부를 확인한다. 웹 배포용 SSM 파라미터·IAM 정책의 생성과 라우팅 테이블의 변경 여부를 따로 확인한다. 이 PR은 빌드 EC2와 DB 사이의 경로를 추가하지 않는다.
-4. 승인된 운영 배포로 두 출력을 게시한 뒤 KUBER·APP 전환을 진행한다. 로컬에서는 `terraform output -json kubernetes_deploy`로 확인하고 APP은 OIDC 역할로 `/petclinic/prod/web-deploy`를 읽는다.
+4. 승인된 운영 배포로 SSM 항목과 읽기 권한을 먼저 만든다. APP 저장소의 GitHub Actions 환경(`s3-deploy`)에 `WEB_DEPLOY_PARAMETER=/petclinic/prod/web-deploy`를 설정하고 웹 배포 변경을 반영한다. 다음 웹 배포부터 GitHub Actions가 해당 경로에서 버킷명과 CloudFront ID를 읽는다.
+5. EKS에 WAS를 배포할 때는 `terraform output -json kubernetes_deploy`로 DB 주소와 서브넷 등 Kubernetes 배포 설정에 넣을 값을 확인한다.
 
 이 PR의 검증 범위는 기존 PROD의 인프라 변경 계획이다. 빈 계정 설치, 운영 전체 해체, 백업에서의 실제 데이터 복원은 별도 리허설 대상이다.
