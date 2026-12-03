@@ -13,7 +13,7 @@
 
 ### 설정 순서
 
-1. 기존 bootstrap state를 관리하는 담당자가 plan 역할의 SSM 조회 정책을 반영한다. 서비스 apply를 실행할 주체에는 이 경로의 파라미터 생성·갱신·삭제 권한이 필요하다.
+1. 기존 bootstrap state를 관리하는 담당자가 plan 역할의 SSM 조회 정책을 반영한다. 이 권한을 먼저 반영해야 다음 인프라 PR의 plan이 기존 파라미터 값과 태그를 읽을 수 있다. 서비스 apply를 실행할 주체에는 별도로 이 경로의 파라미터 생성·갱신·삭제 권한이 필요하다.
 2. Kubernetes 배포 작업의 기존 IAM 역할 이름을 서비스 tfvars의 `kubernetes_deploy_reader_role_name`에 지정한다. 역할 이름이 비어 있어도 파라미터는 생성된다. 배포 역할이 이미 해당 경로의 읽기 권한을 받는 환경에서는 별도 정책을 생략할 수 있다.
 3. 서비스 기반 apply 성공 후 Kubernetes 배포 작업의 자격 증명으로 아래 명령을 실행한다. AWS CLI의 기본 페이지네이션을 사용한다. 설정을 바꾸는 apply와 조회·배포를 동시에 실행하지 않는다. 배포에 필요한 12개가 모두 있고 대상 계정·클러스터가 맞는지 확인한 뒤 Kubernetes 담당자의 배포 코드를 실행한다.
 4. DB 사용자명과 비밀번호는 기존 Kubernetes Secret에서 받는다. 정적 웹을 배포하는 petclinic-app의 GitHub Actions는 s3-deploy Environment의 `WEB_DEPLOY_TARGET`을 계속 읽는다. 이 SSM 경로에는 Kubernetes용 비밀이 아닌 배포 값만 둔다.
