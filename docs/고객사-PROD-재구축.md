@@ -14,7 +14,7 @@
 | Grafana | 설치 스크립트를 조금만 고쳐도 일반 apply에서 서버 교체가 계획될 수 있었다. 서버가 종료되면 루트 디스크도 삭제된다. | 스크립트 수정만으로 기존 서버를 교체하지 않는다. EC2 자체를 의도적으로 삭제하면 여전히 루트 디스크가 삭제된다. 디스크에만 있던 대시보드나 데이터가 필요하면 별도 백업이 필요하다. |
 | 운영 PR 검사 | 변경 계획에 삭제가 들어 있어도 요약에 표시하고 넘어갔다. | 삭제·교체가 포함되면 AWS 운영 PR 검사를 실패시킨다. 이 검사는 GitHub에서 실행하는 일반 plan에만 적용된다. |
 
-**현재 구성으로는 운영 전체를 한 번에 destroy할 수 없다.** 기존 코드와 #85 모두 도메인의 Route 53 영역, 인증서 두 개, 인증서 검증용 DNS 레코드에 `prevent_destroy`가 있어 Terraform이 전체 삭제 계획을 거부한다. 별도로 RDS는 AWS의 삭제 보호가 켜져 있고, 일부 로그 버킷은 객체가 남아 있으면 삭제할 수 없다. [DNS 보호](../infra/envs/aws-prod/cloudfront/dns.tf) · [인증서 보호](../infra/envs/aws-prod/cloudfront/acm.tf) · [RDS 삭제·백업 설정](../infra/envs/aws-prod/seoul-vpc1-service/rds-database.tf) · [감사 버킷 설정](../infra/envs/aws-prod/S3/audit.tf)
+**현재 서비스 전체 삭제 계획에는 Route 53 공개 DNS 영역, ACM 인증서 두 개와 검증용 DNS 레코드가 포함된다.** 영역을 다시 만들면 도메인 등록처 또는 상위 DNS에서 새 네임서버로 위임해야 사이트와 인증서 검증이 정상화된다. Terraform state 버킷은 별도 bootstrap에서 삭제를 보호한다. 실제 서비스 철거 전에는 RDS 삭제 보호와 최종 스냅샷 이름을 확인하고, 객체가 남아 있는 로그 버킷의 보관·삭제 방법도 정해야 한다. [DNS 영역](../infra/envs/aws-prod/cloudfront/dns.tf) · [인증서](../infra/envs/aws-prod/cloudfront/acm.tf) · [RDS 설정](../infra/envs/aws-prod/seoul-vpc1-service/rds-database.tf)
 
 ### 2. 자원을 다시 만들 때
 

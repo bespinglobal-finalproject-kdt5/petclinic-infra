@@ -148,7 +148,7 @@ run "public_edge" {
   assert {
     condition = (
       var.cloudfront_enabled && !var.serve_static_from_s3 &&
-      data.aws_route53_zone.public.name == "mission-critical.site" && !data.aws_route53_zone.public.private_zone &&
+      var.existing_zone_id == null && var.existing_waf_import_id == null &&
       output.cloudfront_origin_prefix_list_id == module.cloudfront.cloudfront_origin_prefix_list_id &&
       output.public_url == module.cloudfront.public_url && output.cloudfront_domain_name == module.cloudfront.cloudfront_domain_name &&
       output.cloudfront_distribution_id == module.cloudfront.cloudfront_distribution_id &&

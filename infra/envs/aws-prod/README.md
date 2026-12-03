@@ -54,7 +54,7 @@
 
 11월 30일 공개 전환 후 요청은 Route 53 → CloudFront → HTTPS VPC Origin → 기존 EKS 내부 ALB로 전달된다. `cloudfront_enabled = true`일 때 웹과 API 경로 모두 `Managed-AllViewer`로 서비스 도메인의 Host 헤더를 전달한다. 전환 후 `https://mission-critical.site/`에서 PetClinic HTML을, `/petclinic/api/vets`에서 JSON을 각각 HTTP 200으로 확인했다. [배포 설정](cloudfront/cloudfront.tf) · [VPC Origin](cloudfront/vpc-origin.tf)
 
-운영에서는 로컬 tfvars의 기존 `eks_alb_arn`을 유지한다. 새 환경에서 내부 ALB를 만들기 전에는 `cloudfront_enabled = false`로 지정하고 ARN을 생략한다. ALB가 준비되면 ARN을 입력해 비활성 상태에서 VPC Origin을 먼저 준비할 수 있다. 공개 전환 시에는 같은 ARN을 유지하고 `cloudfront_enabled = true`로 설정한다. 서울 ALB 인증서, 미국 동부 뷰어 인증서와 공통 DNS 검증 CNAME에는 삭제 보호가 설정돼 있다. [인증서](cloudfront/acm.tf) · [운영 변수 예시](terraform.tfvars.example)
+운영에서는 로컬 tfvars의 기존 `eks_alb_arn`을 유지한다. 새 환경에서 내부 ALB를 만들기 전에는 `cloudfront_enabled = false`로 지정하고 ARN을 생략한다. ALB가 준비되면 ARN을 입력해 비활성 상태에서 VPC Origin을 먼저 준비할 수 있다. 공개 전환 시에는 같은 ARN을 유지하고 `cloudfront_enabled = true`로 설정한다. 서비스 전체를 삭제하면 공개 DNS 영역, 서울 ALB 인증서, 미국 동부 뷰어 인증서와 공통 검증 CNAME도 삭제 대상이다. 새 영역을 만들면 도메인 등록처 또는 상위 DNS에서 새 네임서버로 위임해야 인증서 검증이 끝난다. [인증서](cloudfront/acm.tf) · [운영 변수 예시](terraform.tfvars.example)
 
 ### 정적 파일을 S3로 전환하는 순서
 
@@ -92,3 +92,7 @@ CloudFront 원본을 연결할 때는 서울 서비스 서브넷의 여유 IP, V
 계정의 state 버킷과 GitHub Actions Plan 역할을 먼저 준비한다. [AWS 계정 초기 설정](../../bootstrap/aws/README.md)
 
 EKS 컨트롤러가 내부 ALB를 재생성하면 ARN도 바뀐다. 공개 모드에서 Terraform은 클러스터 이름과 `petclinic/petclinic-internal` Gateway 태그로 ALB를 다시 찾고 내부용·서울 서비스 VPC인지 검증한다. 이 조회는 plan/apply 시 실행된다. CloudFront에서 기존 VPC origin이 이미 연결돼 있다면 연결 해제와 새 origin 배포 순서가 필요하다. 장애 복구 워크플로가 이 순서와 API 검증을 실행한다. [AWS 운영 복구](../../../docs/aws-recovery.md)
+
+### DNS·WAF 신규 생성과 기존 자원 인수
+
+PROD state가 이미 관리하는 DNS·WAF는 입력 없이 기존 주소를 유지한다. 빈 환경에서도 두 import 입력을 비우면 새로 생성한다. 같은 도메인의 영역이 이미 위임돼 있고 현재 state에 없다면 기존 영역 ID를 `existing_zone_id`로 전달한다. 기존 WAF도 인수가 필요할 때만 `existing_waf_import_id`를 지정한다. 인수 완료 후 이 두 입력을 제거한다. 새 영역은 등록처 또는 상위 DNS에서 새 네임서버에 위임해야 인증서 검증이 완료된다.

@@ -6,7 +6,6 @@ resource "aws_acm_certificate" "viewer" {
 
   lifecycle {
     create_before_destroy = true
-    prevent_destroy       = true
   }
 }
 
@@ -21,8 +20,6 @@ resource "aws_route53_record" "validation" {
   type    = local.validation.resource_record_type
   records = [local.validation.resource_record_value]
   ttl     = 60
-
-  lifecycle { prevent_destroy = true }
 }
 
 resource "aws_acm_certificate_validation" "viewer" {
@@ -38,7 +35,6 @@ resource "aws_acm_certificate" "alb" {
 
   lifecycle {
     create_before_destroy = true
-    prevent_destroy       = true
   }
 }
 
