@@ -38,3 +38,21 @@ output "rds_security_group_id" {
 output "postgresql_log_group_name" {
   value = var.postgresql_log_group_name
 }
+
+# RDS를 다시 만들면 접속 주소가 달라질 수 있다. 실제 DB에서 호스트·포트·이름을 읽어 배포 설정에 전달한다.
+output "db_connection" {
+  value = {
+    host = aws_db_instance.petclinic.address
+    port = aws_db_instance.petclinic.port
+    name = aws_db_instance.petclinic.db_name
+  }
+}
+
+# 서브넷을 만드는 데 쓴 주소 범위를 관리 VPC에도 알려 준다. DB 서브넷을 바꿔도 두 곳에서 주소를 따로 수정할 필요가 없다.
+output "db_1_cidr" {
+  value = local.service_subnets["db_1"].cidr
+}
+
+output "db_2_cidr" {
+  value = local.service_subnets["db_2"].cidr
+}

@@ -43,11 +43,19 @@ override_resource {
 
 # Synthetic account and Seoul AZs for mock plans only.
 variables {
-  grafana_admin_password = "mock-only-grafana-password"
-  aws_account_id         = "123456789012"
-  eks_alb_arn            = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/example/0123456789abcdef"
-  aws_region             = "ap-northeast-2"
-  availability_zones     = ["ap-northeast-2a", "ap-northeast-2c"]
+  # 운영 설정이 바뀌어도 같은 조건을 검증할 수 있도록 테스트용 사이트 값을 여기서 정한다.
+  domain                 = "mission-critical.site"
+  azure_dr_nat_public_ip = "192.0.2.17"
+  web_acl_name           = "test-edge"
+  static_bucket_name     = "petclinic-prod-static"
+  # APP 역할을 아직 연결하지 않은 환경을 가정해 선택 사항인 배포 정책을 건너뛴다.
+  web_deploy_role_name      = null
+  final_snapshot_identifier = "petclinic-final-test"
+  grafana_admin_password    = "mock-only-grafana-password"
+  aws_account_id            = "123456789012"
+  eks_alb_arn               = "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/example/0123456789abcdef"
+  aws_region                = "ap-northeast-2"
+  availability_zones        = ["ap-northeast-2a", "ap-northeast-2c"]
   # Test fixtures only. Deployment versions are operator inputs.
   node_release_version = "1.36.0-20260101"
   admin_principal_arns = ["arn:aws:iam::123456789012:role/mock-eks-admin"]

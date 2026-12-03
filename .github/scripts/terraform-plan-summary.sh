@@ -25,6 +25,15 @@ case "$status" in
       else error("Missing Terraform change summary") end
     ' "$work/events" > "$summary"
     cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+    # EC2를 교체할 때도 기존 서버 한 대가 삭제 건수에 잡힌다.
+    # 운영 Plan에 삭제가 하나라도 있으면 PR 검사를 실패시켜 어떤 자원이 사라지는지 먼저 확인하게 한다.
+    if [[ "$root" == infra/envs/aws-prod ]]; then
+      removals=$(jq -r 'select(.type == "change_summary") | .changes.remove' "$work/events")
+      if [[ "$removals" != "0" ]]; then
+        echo "::error::The AWS plan deletes or replaces resources. Review the addresses in the plan summary."
+        exit 1
+      fi
+    fi
     ;;
   *)
     # HCL parser diagnostics can quote the input line, including credentials.

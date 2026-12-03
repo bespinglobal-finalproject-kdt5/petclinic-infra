@@ -8,7 +8,10 @@ run "management_network" {
   variables {
     grafana_admin_password = "mock-only-grafana-password"
     availability_zone      = "ap-northeast-2a"
-    service_peer_id        = "pcx-00000000000000002"
+    # 관리 VPC만 검사하므로 서비스 VPC가 보낼 두 DB 서브넷의 주소를 예시로 준다.
+    db_1_cidr       = "10.10.2.64/27"
+    db_2_cidr       = "10.10.2.96/27"
+    service_peer_id = "pcx-00000000000000002"
   }
 
   assert {
@@ -31,8 +34,11 @@ run "management_network" {
       aws_nat_gateway.management.subnet_id == aws_subnet.management_public.id &&
       aws_nat_gateway.management.allocation_id == aws_eip.management_nat.id &&
       aws_route_table.management_public.vpc_id == aws_vpc.management.id && aws_internet_gateway.management.vpc_id == aws_vpc.management.id &&
-      one(aws_route_table.management_public.route).cidr_block == "0.0.0.0/0" &&
-      one(aws_route_table.management_public.route).gateway_id == aws_internet_gateway.management.id &&
+      # DB 두 곳으로는 피어링을, 일반 인터넷 통신에는 기존 인터넷 게이트웨이를 쓰는지 함께 확인한다.
+      length(aws_route_table.management_public.route) == 3 &&
+      one([for route in aws_route_table.management_public.route : route.vpc_peering_connection_id if route.cidr_block == var.db_1_cidr]) == var.service_peer_id &&
+      one([for route in aws_route_table.management_public.route : route.vpc_peering_connection_id if route.cidr_block == var.db_2_cidr]) == var.service_peer_id &&
+      one([for r in aws_route_table.management_public.route : r.gateway_id if r.cidr_block == "0.0.0.0/0"]) == aws_internet_gateway.management.id &&
       aws_route_table_association.management.route_table_id == aws_route_table.management.id &&
       aws_route_table_association.management.subnet_id == aws_subnet.management.id &&
       aws_route_table_association.management_public.route_table_id == aws_route_table.management_public.id &&

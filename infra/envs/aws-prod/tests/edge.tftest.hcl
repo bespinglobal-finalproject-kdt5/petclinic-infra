@@ -3,6 +3,9 @@ mock_provider "aws" {
 }
 
 variables {
+  # CloudFront 모듈을 단독으로 테스트할 때는 루트가 값을 전달하지 않는다. 테스트가 쓸 버킷명과 방화벽 이름을 직접 준다.
+  static_bucket_name = "petclinic-prod-static"
+  web_acl_name       = "test-edge"
   certificate_region = "us-east-1"
   domain             = "mission-critical.site"
   vpc_id             = "vpc-00000000000000001"

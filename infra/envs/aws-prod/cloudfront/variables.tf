@@ -48,3 +48,17 @@ variable "gateway_cluster_name" {
   type        = string
   default     = null
 }
+
+# 기존 PROD는 현재 파일이 들어 있는 버킷 이름을 넘기고, 새 계정은 사용할 수 있는 이름을 고른다.
+variable "static_bucket_name" {
+  type        = string
+  nullable    = false
+  description = "Globally unique static asset bucket. Preserve the current bucket on adoption."
+}
+
+# 기존 방화벽에는 AWS 콘솔에서 붙인 이름이 있다. 그 이름을 입력으로 받으면 고객마다 모듈을 고칠 필요가 없다.
+variable "web_acl_name" {
+  type        = string
+  nullable    = false
+  description = "Physical name and metric name of the CloudFront web ACL."
+}

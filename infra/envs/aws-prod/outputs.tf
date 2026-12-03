@@ -107,3 +107,37 @@ output "eks_manual_values" {
     ca_role                  = module.eks.ca_role_arn
   }
 }
+
+# 클러스터를 다시 만들면 서브넷 ID나 인증서 ARN이 달라질 수 있다. KUBER 배포 설정을 만들 때 이 출력에서 한 번에 읽는다.
+output "kubernetes_deploy" {
+  value = {
+    account_id      = var.aws_account_id
+    region          = var.aws_region
+    cluster_name    = module.eks.cluster_name
+    vpc_id          = module.seoul_vpc1.service_vpc_id
+    subnet_ids      = module.seoul_vpc1.app_subnet_ids
+    lbc_role        = module.eks.lbc_role_arn
+    ca_role         = module.eks.ca_role_arn
+    prefix_list     = module.cloudfront.cloudfront_origin_prefix_list_id
+    certificate_arn = module.cloudfront.alb_certificate_arn
+    db              = module.seoul_vpc1.db_connection
+  }
+}
+locals {
+  # APP이 SSM에서 읽는 값과 운영자가 terraform output으로 보는 값이 일치하도록 같은 묶음을 두 곳에 쓴다.
+  web_deploy = {
+    account_id      = var.aws_account_id
+    region          = var.aws_region
+    bucket          = module.cloudfront.static_bucket_name
+    distribution_id = module.cloudfront.cloudfront_distribution_id
+    domain          = var.domain
+    cluster_name    = var.cluster_name
+  }
+}
+
+output "web_deploy" { value = local.web_deploy }
+
+# 주소를 자동 할당한 환경에서도 EC2에 실제로 붙은 Grafana 접속 주소를 확인할 수 있다.
+output "grafana_private_ip" { value = module.seoul_vpc2.grafana_private_ip }
+# RDS를 복원한 뒤 접속에 쓸 호스트·포트·DB 이름을 함께 확인한다. 비밀번호는 이 출력에 포함하지 않는다.
+output "db_connection" { value = module.seoul_vpc1.db_connection }

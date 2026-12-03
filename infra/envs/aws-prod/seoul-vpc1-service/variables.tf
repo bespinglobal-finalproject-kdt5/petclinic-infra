@@ -50,3 +50,9 @@ variable "restore_snapshot_identifier" {
   type        = string
   default     = null
 }
+
+# 운영자가 고른 최종 백업 이름을 받아 RDS에 전달한다. 백업 이름을 바꾸려고 DB 모듈을 편집할 필요가 없다.
+variable "final_snapshot_identifier" { type = string }
+
+# DB 보안 그룹과 응답 경로가 같은 빌드 서버를 가리키도록 두 곳에서 이 주소 하나를 사용한다.
+variable "build_host_cidr" { type = string }

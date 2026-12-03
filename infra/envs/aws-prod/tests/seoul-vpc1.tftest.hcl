@@ -15,10 +15,13 @@ run "service_network" {
     source = "./seoul-vpc1-service"
   }
   variables {
-    availability_zones        = ["ap-northeast-2a", "ap-northeast-2c"]
-    environment               = "prod"
-    azure_dr_nat_public_ip    = "192.0.2.17"
-    management_peer_id        = "pcx-00000000000000002"
+    availability_zones     = ["ap-northeast-2a", "ap-northeast-2c"]
+    environment            = "prod"
+    azure_dr_nat_public_ip = "192.0.2.17"
+    management_peer_id     = "pcx-00000000000000002"
+    # 운영에 고정돼 있던 주소와 다른 예시 IP를 줘서 DB 응답 경로가 실제 입력을 따르는지 확인한다.
+    build_host_cidr           = "10.20.0.61/32"
+    final_snapshot_identifier = "petclinic-final-test"
     management_host_cidr      = "10.20.0.19/32"
     postgresql_log_group_name = "/aws/rds/instance/petclinic-db/postgresql"
     upgrade_log_group_name    = "/aws/rds/instance/petclinic-db/upgrade"
@@ -73,8 +76,10 @@ run "service_network" {
       one([for route in aws_route_table.service_app.route : route.nat_gateway_id if route.cidr_block == "0.0.0.0/0"]) == aws_nat_gateway.public_1.id &&
       one([for route in aws_route_table.service_app.route : route.vpc_peering_connection_id if route.cidr_block == "10.20.0.0/24"]) == var.management_peer_id &&
       aws_route_table.service_private.vpc_id == aws_vpc.service.id &&
-      one(aws_route_table.service_private.route).cidr_block == var.management_host_cidr &&
-      one(aws_route_table.service_private.route).vpc_peering_connection_id == var.management_peer_id
+      # DB가 관리 서버와 빌드 서버 양쪽에 응답해야 한다. 경로 수와 각 목적지의 피어링 ID까지 확인한다.
+      length(aws_route_table.service_private.route) == 2 &&
+      one([for route in aws_route_table.service_private.route : route.vpc_peering_connection_id if route.cidr_block == var.management_host_cidr]) == var.management_peer_id &&
+      one([for route in aws_route_table.service_private.route : route.vpc_peering_connection_id if route.cidr_block == var.build_host_cidr]) == var.management_peer_id
     )
     error_message = "Check the public IGW, app NAT, management peer route, and DB return route to the management host."
   }
@@ -142,10 +147,13 @@ run "create_missing_database_from_checkpoint" {
   command = plan
   module { source = "./seoul-vpc1-service" }
   variables {
-    availability_zones          = ["ap-northeast-2a", "ap-northeast-2c"]
-    environment                 = "prod"
-    azure_dr_nat_public_ip      = "192.0.2.17"
-    management_peer_id          = "pcx-00000000000000002"
+    availability_zones     = ["ap-northeast-2a", "ap-northeast-2c"]
+    environment            = "prod"
+    azure_dr_nat_public_ip = "192.0.2.17"
+    management_peer_id     = "pcx-00000000000000002"
+    # 복원 테스트에도 모듈의 필수 입력을 준다. final은 다음 삭제 때 만들 백업이고 restore는 지금 복원할 백업이다.
+    build_host_cidr             = "10.20.0.61/32"
+    final_snapshot_identifier   = "petclinic-final-test"
     management_host_cidr        = "10.20.0.19/32"
     postgresql_log_group_name   = "/aws/rds/instance/petclinic-db/postgresql"
     upgrade_log_group_name      = "/aws/rds/instance/petclinic-db/upgrade"
