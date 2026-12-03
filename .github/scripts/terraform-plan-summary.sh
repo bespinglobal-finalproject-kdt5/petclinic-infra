@@ -13,12 +13,12 @@ unset TF_VARS
 
 plan_file=()
 if [[ "$root" == infra/envs/aws-prod ]]; then
-  plan_file=("-out=$work/edge-review.tfplan")
+  plan_file=("-out=$work/edge-review.tfplan" "-var=serve_spa_from_s3=true")
 fi
 
 status=0
-terraform -chdir="$root" plan "${plan_file[@]}" -json -input=false -lock-timeout=60s -detailed-exitcode \
-  -var-file="$work/ci.tfvars" > "$work/events" 2> "$work/stderr" || status=$?
+terraform -chdir="$root" plan -json -input=false -lock-timeout=60s -detailed-exitcode \
+  -var-file="$work/ci.tfvars" "${plan_file[@]}" > "$work/events" 2> "$work/stderr" || status=$?
 case "$status" in
   0|2)
     # UI events contain resource addresses and actions, separate from attribute values.
