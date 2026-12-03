@@ -15,12 +15,3 @@ variable "grafana_admin_password" {
   type      = string
   sensitive = true
 }
-
-# DB가 두 서브넷 중 어느 쪽에 있든 도달해야 한다. 서비스 VPC가 정한 두 주소 범위를 아래 경로의 목적지로 받는다.
-variable "db_1_cidr" {
-  type = string
-}
-
-variable "db_2_cidr" {
-  type = string
-}
