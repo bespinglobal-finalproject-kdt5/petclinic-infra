@@ -17,10 +17,11 @@ moved {
   to   = module.rds_cloud_log.aws_cloudwatch_log_group.postgresql
 }
 
-# Adopt the previously delegated zone, never create a second set of name servers.
+# 이미 존재하지만 state에 없는 DNS 영역만 명시한 ID로 인수한다.
 import {
-  to = module.cloudfront.aws_route53_zone.delegated
-  id = data.aws_route53_zone.public.zone_id
+  for_each = var.existing_zone_id == null ? toset([]) : toset([var.existing_zone_id])
+  to       = module.cloudfront.aws_route53_zone.delegated
+  id       = each.key
 }
 
 # 콘솔에서 CloudFront에 이미 연결한 Web ACL을 같은 ID로 인수한다.

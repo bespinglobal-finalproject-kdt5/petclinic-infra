@@ -92,3 +92,7 @@ CloudFront 원본을 연결할 때는 서울 서비스 서브넷의 여유 IP, V
 계정의 state 버킷과 GitHub Actions Plan 역할을 먼저 준비한다. [AWS 계정 초기 설정](../../bootstrap/aws/README.md)
 
 EKS 컨트롤러가 내부 ALB를 재생성하면 ARN도 바뀐다. 공개 모드에서 Terraform은 클러스터 이름과 `petclinic/petclinic-internal` Gateway 태그로 ALB를 다시 찾고 내부용·서울 서비스 VPC인지 검증한다. 이 조회는 plan/apply 시 실행된다. CloudFront에서 기존 VPC origin이 이미 연결돼 있다면 연결 해제와 새 origin 배포 순서가 필요하다. 장애 복구 워크플로가 이 순서와 API 검증을 실행한다. [AWS 운영 복구](../../../docs/aws-recovery.md)
+
+### DNS·WAF 신규 생성과 기존 자원 인수
+
+PROD state가 이미 관리하는 DNS·WAF는 입력 없이 기존 주소를 유지한다. 빈 환경에서도 두 import 입력을 비우면 새로 생성한다. 같은 도메인의 영역이 이미 위임돼 있고 현재 state에 없다면 기존 영역 ID를 `existing_zone_id`로 전달한다. 기존 WAF도 인수가 필요할 때만 `existing_waf_import_id`를 지정한다. 인수 완료 후 이 두 입력을 제거한다. 새 영역은 등록처 또는 상위 DNS에서 새 네임서버에 위임해야 인증서 검증이 완료된다.

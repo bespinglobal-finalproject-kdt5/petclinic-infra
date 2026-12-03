@@ -1,7 +1,7 @@
 # Terraform이 자동으로 읽는 기존 서울 PROD 설정이다. 다른 환경에서는 -var-file로 그 환경의 값을 지정한다. 비밀번호는 별도로 전달한다.
 # 현재 EC2의 사설 IP다. 예전 코드의 주소를 지정하면 Terraform이 운영 Grafana를 교체할 수 있다.
 grafana_private_ip = "10.20.0.9"
-# CloudFront와 인증서 검증에 사용할 기존 공개 DNS 영역을 이 도메인 이름으로 찾는다.
+# CloudFront와 인증서 검증에 사용할 공개 DNS 영역의 이름이다.
 domain = "mission-critical.site"
 # AWS에서 보는 Azure DR의 출발지 IP다. Azure NAT 주소가 바뀌면 여기서 바꿔 두 보안 규칙에 반영한다.
 azure_dr_nat_public_ip = "4.230.9.84"
