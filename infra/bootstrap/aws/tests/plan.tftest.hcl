@@ -21,9 +21,9 @@ run "before_distribution_exists" {
   assert {
     condition = alltrue([
       for statement in jsondecode(aws_iam_role_policy.plan["PetClinicTerraformPlanState"].policy).Statement :
-      endswith(statement.Resource, ".tflock") if try(contains(tolist(statement.Action), "s3:PutObject"), statement.Action == "s3:PutObject")
+      alltrue([for arn in statement.Resource : endswith(arn, ".tflock")]) if try(contains(tolist(statement.Action), "s3:PutObject"), statement.Action == "s3:PutObject")
     ])
-    error_message = "The Plan role must only write the workload lock file."
+    error_message = "The Plan role must only write workload lock files."
   }
 }
 run "existing_distribution" {

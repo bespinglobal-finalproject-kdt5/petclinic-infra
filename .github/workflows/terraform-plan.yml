@@ -7,6 +7,9 @@ on:
       - "infra/**"
       - ".github/workflows/terraform-plan.yml"
       - ".github/scripts/terraform-plan-summary.sh"
+      - ".github/scripts/plan-aws-layout.sh"
+      - "scripts/partition-prod-state.sh"
+      - "scripts/preview-prod-state-split.py"
 
 permissions:
   contents: read
@@ -45,22 +48,12 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
           aws-region: ap-northeast-2
 
-      - name: Initialize AWS Terraform
+      - name: Plan the active AWS state layout
         env:
           STATE_BUCKET: ${{ vars.AWS_TF_STATE_BUCKET }}
-        run: |
-          backend=()
-          if [[ -n "$STATE_BUCKET" ]]; then
-            backend+=("-backend-config=bucket=$STATE_BUCKET")
-          fi
-          terraform -chdir=infra/envs/aws-prod init \
-            -input=false \
-            -lockfile=readonly "${backend[@]}"
-
-      - name: Create AWS Terraform plan
-        env:
+          STATE_LAYOUT: ${{ vars.AWS_PROD_STATE_LAYOUT }}
           TF_VARS: ${{ secrets.AWS_TF_VARS }}
-        run: bash .github/scripts/terraform-plan-summary.sh infra/envs/aws-prod aws-plan.txt
+        run: bash .github/scripts/plan-aws-layout.sh
 
       - name: Upload AWS plan result
         uses: actions/upload-artifact@v7
@@ -68,6 +61,46 @@ jobs:
           name: terraform-plan-aws-${{ github.event.pull_request.number }}
           path: aws-plan.txt
           retention-days: 7
+
+  split-preview:
+    name: Preview split using local state copies
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.AWS_PROD_STATE_LAYOUT != 'split'
+    runs-on: ubuntu-24.04
+    environment: terraform-plan
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: "1.12.2"
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ap-northeast-2
+          allowed-account-ids: "723926525504"
+      - name: Show the rebuild deletion list
+        env:
+          STATE_BUCKET: ${{ vars.AWS_TF_STATE_BUCKET }}
+          TF_VARS: ${{ secrets.AWS_TF_VARS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          export TF_PLUGIN_CACHE_DIR="$work/providers"
+          mkdir "$TF_PLUGIN_CACHE_DIR"
+          aws s3api get-object --bucket "${STATE_BUCKET:-petclinic-prod-tfstate-seoul}" \
+            --expected-bucket-owner 723926525504 --key petclinic/aws-prod/terraform.tfstate "$work/source.tfstate" >/dev/null
+          printf '%s\n' "$TF_VARS" > "$work/site.tfvars"
+          unset TF_VARS
+          python3 scripts/preview-prod-state-split.py "$work/source.tfstate" "$work/site.tfvars" | tee "$work/summary"
+          {
+            echo '### 재구축 state 삭제 계획 · 운영 state 사본'
+            echo '~~~text'
+            sed -n '/^rebuild-destroy /,/^rebuild-from-empty /{ /^rebuild-from-empty /!p; }' "$work/summary"
+            tail -1 "$work/summary"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   plan-azure:
     name: Azure DR Terraform Plan

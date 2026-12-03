@@ -53,6 +53,3 @@ variable "restore_snapshot_identifier" {
 
 # 운영자가 고른 최종 백업 이름을 받아 RDS에 전달한다. 백업 이름을 바꾸려고 DB 모듈을 편집할 필요가 없다.
 variable "final_snapshot_identifier" { type = string }
-
-# 기존 RDS 수신 규칙에 사용할 빌드 EC2 한 대의 사설 주소다.
-variable "build_host_cidr" { type = string }

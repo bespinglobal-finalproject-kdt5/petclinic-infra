@@ -73,6 +73,7 @@ jobs:
           CHECKPOINT: ${{ inputs.checkpoint }}
           OWNER_ID: ${{ inputs.owner_id }}
           RECOVERY_BUCKET: ${{ vars.AWS_RECOVERY_BUCKET }}
+          AWS_PROD_STATE_LAYOUT: ${{ vars.AWS_PROD_STATE_LAYOUT }}
           STATE_BUCKET: ${{ vars.AWS_TF_STATE_BUCKET }}
           AWS_TF_VARS: ${{ secrets.AWS_TF_VARS }}
           RDS_MASTER_PASSWORD: ${{ secrets.RDS_MASTER_PASSWORD }}

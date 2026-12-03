@@ -1,6 +1,6 @@
 # Keys match the existing inline policy names and their Terraform addresses.
 locals {
-  state_key = "petclinic/aws-prod/terraform.tfstate"
+  state_keys = ["petclinic/aws-prod/terraform.tfstate", "petclinic/aws-prod/retained.tfstate", "petclinic/aws-prod/rebuild.tfstate"]
   plan_policies = merge(
     {
       PetClinicPlanReadAuditResources = [
@@ -202,7 +202,7 @@ locals {
         {
           Effect   = "Allow"
           Action   = "s3:GetObject"
-          Resource = "arn:aws:s3:::${aws_s3_bucket.state.id}/${local.state_key}"
+          Resource = [for key in local.state_keys : "arn:aws:s3:::${aws_s3_bucket.state.id}/${key}"]
         },
         {
           Effect = "Allow"
@@ -211,7 +211,7 @@ locals {
             "s3:PutObject",
             "s3:DeleteObject",
           ]
-          Resource = "arn:aws:s3:::${aws_s3_bucket.state.id}/${local.state_key}.tflock"
+          Resource = [for key in local.state_keys : "arn:aws:s3:::${aws_s3_bucket.state.id}/${key}.tflock"]
         },
       ]
     },

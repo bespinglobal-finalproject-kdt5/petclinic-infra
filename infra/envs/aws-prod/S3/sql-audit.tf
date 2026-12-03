@@ -156,7 +156,7 @@ resource "aws_iam_role_policy" "eks_split_firehose" {
 data "archive_file" "eks_split" {
   type        = "zip"                                       # Lambda 배포 패키지.
   source_file = "${path.module}/functions/eks_log_split.py" # 스트림 이름을 보고 나누는 함수.
-  output_path = "${path.module}/functions/eks_log_split.zip"
+  output_path = coalesce(var.log_split_zip_path, "${path.module}/functions/eks_log_split.zip")
 }
 
 locals {

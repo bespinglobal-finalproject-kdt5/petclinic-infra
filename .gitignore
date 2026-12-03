@@ -17,3 +17,5 @@ backend.hcl
 
 # Terraform이 Python 원본으로 ZIP을 다시 만든다. 생성된 ZIP까지 커밋하면 같은 수정이 두 파일에 나타난다.
 /infra/envs/aws-prod/S3/functions/eks_log_split.zip
+
+!infra/envs/aws-prod-retained/existing-prod.auto.tfvars

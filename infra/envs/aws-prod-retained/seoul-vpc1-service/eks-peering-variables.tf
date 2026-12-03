@@ -1,0 +1,1 @@
+../../aws-prod/seoul-vpc1-service/eks-peering-variables.tf

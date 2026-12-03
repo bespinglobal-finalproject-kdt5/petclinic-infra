@@ -50,3 +50,7 @@ cidr_ipv4 = var.build_host_cidr
 4. EKS에 WAS를 배포할 때는 `terraform output -json kubernetes_deploy`로 DB 주소와 서브넷 등 Kubernetes 배포 설정에 넣을 값을 확인한다.
 
 이 PR의 검증 범위는 기존 PROD의 인프라 변경 계획이다. 빈 계정 설치, 운영 전체 해체, 백업에서의 실제 데이터 복원은 별도 리허설 대상이다.
+
+## 운영 DB를 유지하면서 EKS와 빌드 EC2를 다시 만들 때
+
+운영 state 분리 전에는 기존 단일 루트를 사용한다. 분리 후에는 보존용 루트와 재구축용 루트를 따로 실행한다. 실제 PROD 사본에서 검증한 삭제 목록, state 인수 순서, Kubernetes와 CloudFront를 다시 연결하는 순서는 [PROD state 분리와 재구축](PROD-state-split.md)에서 확인한다.

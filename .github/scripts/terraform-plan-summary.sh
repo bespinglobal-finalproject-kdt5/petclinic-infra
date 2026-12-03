@@ -3,6 +3,7 @@ set -euo pipefail
 
 root=$1
 summary=$2
+shift 2
 umask 077
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -13,7 +14,7 @@ unset TF_VARS
 
 status=0
 terraform -chdir="$root" plan -json -input=false -lock-timeout=60s -detailed-exitcode \
-  -var-file="$work/ci.tfvars" > "$work/events" 2> "$work/stderr" || status=$?
+  -var-file="$work/ci.tfvars" "$@" > "$work/events" 2> "$work/stderr" || status=$?
 case "$status" in
   0|2)
     # UI events contain resource addresses and actions, separate from attribute values.
@@ -27,7 +28,7 @@ case "$status" in
     cat "$summary" >> "$GITHUB_STEP_SUMMARY"
     # EC2를 교체할 때도 기존 서버 한 대가 삭제 건수에 잡힌다.
     # 운영 Plan에 삭제가 하나라도 있으면 PR 검사를 실패시켜 어떤 자원이 사라지는지 먼저 확인하게 한다.
-    if [[ "$root" == infra/envs/aws-prod ]]; then
+    if [[ "$root" == infra/envs/aws-prod || "$root" == infra/envs/aws-prod-* ]]; then
       removals=$(jq -r 'select(.type == "change_summary") | .changes.remove' "$work/events")
       if [[ "$removals" != "0" ]]; then
         echo "::error::The AWS plan deletes or replaces resources. Review the addresses in the plan summary."

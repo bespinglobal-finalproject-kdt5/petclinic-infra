@@ -1,0 +1,1 @@
+../../aws-prod/eks/providers.tf

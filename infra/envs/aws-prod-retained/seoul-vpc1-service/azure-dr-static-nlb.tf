@@ -1,0 +1,1 @@
+../../aws-prod/seoul-vpc1-service/azure-dr-static-nlb.tf

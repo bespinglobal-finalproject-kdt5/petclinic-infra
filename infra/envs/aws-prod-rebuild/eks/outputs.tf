@@ -1,0 +1,1 @@
+../../aws-prod/eks/outputs.tf

@@ -1,0 +1,1 @@
+../aws-prod/.terraform.lock.hcl

@@ -1,0 +1,1 @@
+../aws-prod/azure-dr-static-nlb.tf

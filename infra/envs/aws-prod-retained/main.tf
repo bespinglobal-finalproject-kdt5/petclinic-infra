@@ -1,0 +1,75 @@
+locals {
+  management_host_cidr = "${module.seoul_vpc2.management_private_ip}/32"
+}
+
+module "rds_cloud_log" {
+  source                 = "../aws-prod/RDS-cloud-log"
+  db_instance_identifier = "petclinic-db"
+}
+
+module "seoul_vpc1" {
+  source                          = "./seoul-vpc1-service"
+  availability_zones              = var.availability_zones
+  environment                     = "prod"
+  azure_dr_static_eip_allocations = var.azure_dr_static_eip_allocations
+  management_peer_id              = module.connectivity.peering_connection_id
+  management_host_cidr            = local.management_host_cidr
+
+  # Azure에서 들어오는 DB 연결은 이 공인 IP를 사용한다. 아래 connectivity 모듈에도 같은 값을 전달한다.
+  azure_dr_nat_public_ip = var.azure_dr_nat_public_ip
+  # DB 삭제 전에 남길 백업 이름은 운영자가 정한다. 이전 백업과 이름이 겹치면 이 입력만 바꿀 수 있다.
+  final_snapshot_identifier   = var.final_snapshot_identifier
+  db_master_password          = var.db_master_password
+  restore_snapshot_identifier = var.restore_snapshot_identifier
+  postgresql_log_group_name   = module.rds_cloud_log.postgresql_log_group_name
+  upgrade_log_group_name      = module.rds_cloud_log.upgrade_log_group_name
+}
+
+module "seoul_vpc2" {
+  source            = "./seoul-vpc2-management"
+  availability_zone = var.availability_zones[0]
+  service_peer_id   = module.connectivity.peering_connection_id
+  # 운영 설정에 적어 둔 현재 IP를 서버까지 전달해 Grafana 접속 주소를 유지한다.
+  grafana_private_ip     = var.grafana_private_ip
+  grafana_admin_password = var.grafana_admin_password
+}
+
+module "eks" {
+  source       = "./eks"
+  cluster_name = var.cluster_name
+}
+
+module "cloudfront" {
+  source = "../aws-prod/cloudfront"
+  # 기존 사이트의 버킷·방화벽·도메인을 한 세트로 넘긴다. 다른 사이트를 배포할 때 같은 모듈을 재사용할 수 있다.
+  static_bucket_name   = var.static_bucket_name
+  web_acl_name         = var.web_acl_name
+  certificate_region   = local.cloudfront_certificate_region
+  domain               = var.domain
+  vpc_id               = module.seoul_vpc1.service_vpc_id
+  eks_alb_arn          = var.eks_alb_arn
+  gateway_cluster_name = var.cluster_name
+  cloudfront_enabled   = var.cloudfront_enabled
+  serve_static_from_s3 = var.serve_static_from_s3
+  # [추가] Step 1 업로드 완료 후 true로 전환
+  serve_spa_from_s3 = var.serve_spa_from_s3
+}
+
+module "audit" {
+  source = "./S3" # CloudTrail, 액세스 로그, CloudWatch 보관 버킷.
+  # Keep the existing package filename when the state owner changes.
+  log_split_zip_path = "S3/functions/eks_log_split.zip"
+  eks_log_group_name = module.eks.cluster_log_group_name   # EKS api·audit·authenticator 로그 그룹.
+  grafana_role_name  = module.seoul_vpc2.grafana_role_name # 관리 VPC Grafana EC2 역할.
+  rds_log_group_name = module.rds_cloud_log.postgresql_log_group_name
+}
+
+module "connectivity" {
+  source                       = "./connectivity"
+  management_vpc_id            = module.seoul_vpc2.management_vpc_id
+  service_vpc_id               = module.seoul_vpc1.service_vpc_id
+  management_security_group_id = module.seoul_vpc2.management_security_group_id
+  rds_security_group_id        = module.seoul_vpc1.rds_security_group_id
+  management_host_cidr         = local.management_host_cidr
+  azure_dr_nat_public_ip       = var.azure_dr_nat_public_ip
+}

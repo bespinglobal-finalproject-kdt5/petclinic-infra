@@ -1,0 +1,1 @@
+../../aws-prod/seoul-vpc1-service/rds-subnets-group.tf

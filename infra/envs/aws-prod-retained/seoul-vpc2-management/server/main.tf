@@ -1,0 +1,1 @@
+../../../aws-prod/seoul-vpc2-management/server/main.tf

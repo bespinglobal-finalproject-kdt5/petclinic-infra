@@ -13,3 +13,9 @@ variable "grafana_role_name" {
   type        = string                                                                                     # 문자열로 받는다.
   description = "관리 VPC Grafana EC2(petclinic-prod-grafana) 인스턴스 역할 이름. CloudWatch Logs 조회 권한을 이 역할에 붙인다." # 루트가 seoul-vpc2 역할 이름을 넘긴다.
 }
+
+variable "log_split_zip_path" {
+  description = "Optional runner-local package path to keep the Lambda filename stable across Terraform roots."
+  type        = string
+  default     = null
+}

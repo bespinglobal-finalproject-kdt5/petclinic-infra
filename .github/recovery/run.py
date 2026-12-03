@@ -85,14 +85,18 @@ def inspect_changes(resources, snapshot, allow_detach=False, protect_database=Fa
 
 
 class Terraform:
-    def __init__(self, work):
+    def __init__(self, work, layout="legacy"):
+        if layout not in ("legacy", "retained", "rebuild"):
+            raise ValueError("Unknown recovery state")
+        self.root = ROOT if layout == "legacy" else ROOT.with_name(f"aws-prod-{layout}")
+        state_key = STATE_KEY if layout == "legacy" else f"petclinic/aws-prod/{layout}.tfstate"
         self.work = work
         self.inputs = work / "base.tfvars"
         self.inputs.write_text(os.environ["AWS_TF_VARS"])
         bucket = os.environ.get("STATE_BUCKET") or "petclinic-prod-tfstate-seoul"
         # Recovery assumes the retained mapping; creating resources against empty state is unsafe.
         client("s3").head_object(
-            Bucket=bucket, Key=STATE_KEY, ExpectedBucketOwner=ACCOUNT
+            Bucket=bucket, Key=state_key, ExpectedBucketOwner=ACCOUNT
         )
         self.call(
             "init",
@@ -100,13 +104,14 @@ class Terraform:
             "-lockfile=readonly",
             f"-backend-config=bucket={bucket}",
         )
-        if not self.call("state", "list", quiet=True).strip():
+        # An adopted rebuild key may be empty after an approved workload destroy.
+        if layout != "rebuild" and not self.call("state", "list", quiet=True).strip():
             raise ValueError("Workload state is empty")
 
     def call(self, *args, quiet=False):
         result = sp.run(
             ["terraform", *args],
-            cwd=ROOT,
+            cwd=self.root,
             check=True,
             stdout=sp.PIPE if quiet else None,
             text=True,
@@ -144,7 +149,7 @@ class Terraform:
                 f"-out={plan}",
                 *["-target=" + t for t in targets],
             ],
-            cwd=ROOT,
+            cwd=self.root,
             capture_output=True,
             text=True,
         )
@@ -174,7 +179,7 @@ class Terraform:
                     "-no-color",
                     str(plan),
                 ],
-                cwd=ROOT,
+                cwd=self.root,
                 capture_output=True,
                 text=True,
             )
@@ -245,7 +250,7 @@ def check_images(images, work):
         )
 
 
-def recover(store, tf, work, operation):
+def recover(store, tf, work, operation, rebuild=None):
     point = store.load(os.environ.get("CHECKPOINT") or "latest")
     print("Selected completed checkpoint", point["id"], flush=True)
     check_images(point["images"], work)
@@ -295,8 +300,13 @@ def recover(store, tf, work, operation):
                 "Surviving DB differs from checkpoint; DB and traffic preserved"
             )
     old = old_origin_arn(tf)
-    tf.stage(point, base, targets=FOUNDATION, preview=operation == "preview")
+    targets = FOUNDATION
+    if rebuild is not None:
+        targets = [*FOUNDATION, "module.cloudfront.data.aws_ec2_managed_prefix_list.cloudfront_origin"]
+    tf.stage(point, base, targets=targets, preview=operation == "preview")
     if operation == "preview":
+        if rebuild is not None:
+            rebuild.stage(point, {"retained": tf.outputs()["rebuild_inputs"]}, preview=True)
         return f"Verified checkpoint {point['id']} and foundation plan; cluster and edge are checked during restore."
     settings = tf.outputs()
     ec2 = client("ec2")
@@ -313,6 +323,9 @@ def recover(store, tf, work, operation):
         raise ValueError(
             "Clinical database differs from checkpoint; app deployment and edge cutover stopped"
         )
+    if rebuild is not None:
+        rebuild.stage(point, {"retained": settings["rebuild_inputs"]})
+        settings["eks_manual_values"] = rebuild.outputs()["eks_manual_values"]
     with cluster.connect(settings["management_instance_id"], work):
         arn = cluster.deploy(
             point,
@@ -362,6 +375,9 @@ def recover(store, tf, work, operation):
 def main():
     os.umask(0o077)
     operation = os.environ["OPERATION"]
+    layout = os.environ.get("AWS_PROD_STATE_LAYOUT") or "legacy"
+    if layout not in ("legacy", "split"):
+        raise ValueError("Select legacy or split after state cutover")
     if (
         operation not in ("checkpoint", "preview", "restore")
         or os.environ["GITHUB_REF"] != "refs/heads/main"
@@ -394,7 +410,7 @@ def main():
     store = Store()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        tf = Terraform(work)
+        tf = Terraform(work, "retained" if layout == "split" else "legacy")
         if operation == "checkpoint":
             instance = tf.outputs()["management_instance_id"]
             with cluster.connect(instance, work):
@@ -405,7 +421,8 @@ def main():
                 store, refs, releases, work, lambda host: fingerprint(instance, host)
             )
         else:
-            message = recover(store, tf, work, operation)
+            rebuild = Terraform(work, "rebuild") if layout == "split" else None
+            message = recover(store, tf, work, operation, rebuild=rebuild)
     print(message)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
         summary.write(message + "\n")
