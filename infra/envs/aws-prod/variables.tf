@@ -38,6 +38,13 @@ variable "cloudfront_enabled" {
   nullable    = false
 }
 
+variable "web_bucket_force_destroy" {
+  description = "웹 버킷 철거 시 웹 파일과 과거 버전도 삭제한다. 철거 전 일반 apply로 먼저 반영한다."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "serve_static_from_s3" {
   description = "Route static asset paths to S3 after the deployed web release's assets have been uploaded and verified."
   type        = bool

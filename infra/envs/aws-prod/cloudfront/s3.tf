@@ -4,7 +4,8 @@ locals {
 }
 
 resource "aws_s3_bucket" "static" {
-  bucket = local.static_bucket_name
+  bucket        = local.static_bucket_name
+  force_destroy = var.web_bucket_force_destroy
 
   tags = merge(local.edge_tags, {
     Name = local.static_bucket_name

@@ -263,3 +263,13 @@ run "recover_changed_gateway_arn" {
     error_message = "Active traffic must use the live internal Gateway after its ARN changes."
   }
 }
+
+run "empty_web_bucket_during_teardown" {
+  command = plan
+  module { source = "./cloudfront" }
+  variables { web_bucket_force_destroy = true }
+  assert {
+    condition     = aws_s3_bucket.static.force_destroy
+    error_message = "The web bucket must remove all versions when teardown is enabled."
+  }
+}

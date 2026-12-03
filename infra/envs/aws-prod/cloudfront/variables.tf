@@ -50,6 +50,13 @@ variable "gateway_cluster_name" {
 }
 
 # 기존 PROD는 현재 파일이 들어 있는 버킷 이름을 넘기고, 새 계정은 사용할 수 있는 이름을 고른다.
+variable "web_bucket_force_destroy" {
+  description = "웹 버킷 철거 시 웹 파일과 과거 버전도 삭제한다. 철거 전 일반 apply로 먼저 반영한다."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "static_bucket_name" {
   type        = string
   nullable    = false

@@ -25,5 +25,8 @@ serve_static_from_s3 = true
 # Set true only after index.html and all release assets from petclinic-web:v1 are uploaded to S3.
 serve_spa_from_s3 = false
 
+# 웹 버킷 철거 시 파일·이전 버전까지 지우려면 일반 apply에서 먼저 true로 설정한다.
+web_bucket_force_destroy = false
+
 # Grafana login (admin). Copy to local terraform.tfvars only; do not commit the real value.
 grafana_admin_password = "change-me"
