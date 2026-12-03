@@ -2,10 +2,11 @@ import json
 import os
 from pathlib import Path
 import unittest
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 import checkpoint as cp
-from run import DB_ADDR, ORIGIN, inspect_changes, recover
+from run import DB_ADDR, ORIGIN, Terraform, inspect_changes, recover
 
 
 class RecoveryTests(unittest.TestCase):
@@ -17,6 +18,20 @@ class RecoveryTests(unittest.TestCase):
                 "change": {"actions": actions, "before": {}, "after": values},
             }
         ]
+
+    @patch.dict(os.environ, {"AWS_TF_VARS": ""})
+    @patch("run.client")
+    @patch.object(Terraform, "call", return_value="")
+    def test_empty_rebuild_state_is_allowed_only_at_its_own_key(self, call, client):
+        with TemporaryDirectory() as tmp:
+            root = Terraform(Path(tmp), "rebuild")
+            self.assertEqual(root.root.name, "aws-prod-rebuild")
+            self.assertEqual(client.return_value.head_object.call_args.kwargs["Key"],
+                             "petclinic/aws-prod/rebuild.tfstate")
+            with self.assertRaisesRegex(ValueError, "empty"):
+                Terraform(Path(tmp), "retained")
+            self.assertEqual(client.return_value.head_object.call_args.kwargs["Key"],
+                             "petclinic/aws-prod/retained.tfstate")
 
     def test_snapshot_required_on_create(self):
         for snapshot in (None, "wrong"):

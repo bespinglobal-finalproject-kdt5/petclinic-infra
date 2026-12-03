@@ -87,7 +87,7 @@ def preview(source, inputs, scratch):
     passed = scratch / "retained.tfvars.json"
     passed.write_text(json.dumps({"retained": outputs["rebuild_inputs"]["value"]}))
     rebuild_vars = [inputs, passed]
-    local_plan(*roots["rebuild"], rebuild_vars, scratch, "rebuild")
+    _, desired = local_plan(*roots["rebuild"], rebuild_vars, scratch, "rebuild")
     _, changes = local_plan(*roots["rebuild"], rebuild_vars, scratch, "rebuild-destroy", destroy=True)
     expected = inventory(states / "rebuild.tfstate")
     retained = inventory(states / "retained.tfstate")
@@ -97,8 +97,8 @@ def preview(source, inputs, scratch):
     # Simulate the next apply without deleting any AWS object: only the temporary local state is cleared.
     (roots["rebuild"][0] / "terraform.tfstate").unlink()
     _, cold = local_plan(*roots["rebuild"], rebuild_vars, scratch, "rebuild-from-empty")
-    if {addr for addr, actions in cold.items() if actions == ["create"]} != deleted:
-        raise RuntimeError("Cold rebuild does not recreate the planned destroy set")
+    if {addr for addr, actions in cold.items() if actions == ["create"]} != set(desired):
+        raise RuntimeError("Cold rebuild does not create the configured rebuild set")
     print(f"Rebuild deletes {len(deleted)} managed instances; {len(retained)} retained; overlap 0.")
 
 

@@ -75,10 +75,14 @@ rm -f -- "$work/source.tfstate"
 
 1. 유지보수 시간에 쓰기를 중지하고 RDS·보호자 API 복구점을 확인한다. 빌드 서버의 로컬 파일과 클러스터의 영속 볼륨 등 별도 보존 데이터는 백업한다.
 2. 내부 ALB는 Kubernetes AWS Load Balancer Controller가 관리한다. **컨트롤러가 살아 있을 때** CloudFront에서 기존 ALB를 떼고 Kubernetes Gateway 및 관련 LoadBalancer 자원을 정리한다. 보존 루트에서 `cloudfront_enabled=false`와 기존 `eks_alb_arn`으로 배포를 비활성화해 연결을 먼저 해제한다. CloudFront 배포 완료 후 `eks_alb_arn=null`로 VPC origin을 제거하고 AWS에서 완료됐는지 확인한다. 이후 컨트롤러가 ALB·타깃 그룹 및 관련 ENI/보안 그룹을 정리했는지 확인한다. 이 단계의 원본 연결 변경은 위 30개 Terraform 삭제와 별도다. 전환 중에는 웹/API가 중단된다.
-3. 보존 출력에서 재구축 입력을 만든다. 환경 파일에는 계정·리전·클러스터명, 승인된 관리자 ARN, 노드·애드온 버전을 지정한다. 예시의 `REBUILD_TFVARS`와 `HANDOFF`는 **절대 경로**다.
+3. 보존 출력에서 재구축 입력을 만든다. 환경 파일에는 계정·리전·클러스터명, 승인된 관리자 ARN, 노드·애드온 버전을 지정한다. 예시에서 `PROD_TFVARS_JSON`은 기존 승인 입력 JSON이다. `REBUILD_TFVARS`와 `HANDOFF`에는 각각 다른 **절대 경로**를 지정하고 두 파일 모두 `.tfvars.json`으로 끝내야 한다. 기존 입력이 HCL이면 같은 키로 재구축용 입력 파일을 작성한다.
 
    ```bash
    umask 077
+   # 기존 승인 입력이 JSON이면 EKS에 필요한 키만 복사한다. 비밀번호는 전달하지 않는다.
+   jq 'with_entries(select(.key | IN("aws_account_id", "aws_region", "cluster_name",
+     "admin_principal_arns", "kubernetes_version", "node_instance_type",
+     "node_scaling", "node_release_version", "addon_versions")))' "$PROD_TFVARS_JSON" > "$REBUILD_TFVARS"
    terraform -chdir=infra/envs/aws-prod-retained output -json rebuild_inputs \
      | jq -e '{retained: .}' > "$HANDOFF"
    terraform -chdir=infra/envs/aws-prod-rebuild plan -destroy \

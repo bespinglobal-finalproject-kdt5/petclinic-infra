@@ -42,7 +42,9 @@ resource "aws_iam_role_policy_attachment" "build_ssm" {
 }
 
 resource "aws_iam_instance_profile" "build" {
-  name = aws_iam_role.build.name
-  role = aws_iam_role.build.name
-  tags = merge(local.tags, { Name = "${local.build_name}-ssm" })
+  # 빌드 호스트가 시작하기 전에 SSM 권한 연결을 완료한다.
+  depends_on = [aws_iam_role_policy_attachment.build_ssm]
+  name       = aws_iam_role.build.name
+  role       = aws_iam_role.build.name
+  tags       = merge(local.tags, { Name = "${local.build_name}-ssm" })
 }
