@@ -169,6 +169,16 @@ locals {
         },
       ]
       PetClinicTerraformPlanReadExtras3 = [
+        # Terraform은 기존 SSM 항목을 읽을 때 메타데이터도 조회한다. 이 API는 경로별 ARN을 지원하지 않는다.
+        {
+          Sid      = "DescribeDeploymentParameterMetadata"
+          Effect   = "Allow"
+          Action   = "ssm:DescribeParameters"
+          Resource = "*"
+          Condition = {
+            StringEquals = { "aws:RequestedRegion" = var.aws_region }
+          }
+        },
         {
           Sid      = "ReadKubernetesDeploymentParameters"
           Effect   = "Allow"
