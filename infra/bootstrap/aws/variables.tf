@@ -43,3 +43,18 @@ variable "distribution_id" {
     error_message = "Use a CloudFront distribution ID."
   }
 }
+
+variable "plan_oidc_subject" {
+  description = "Exact GitHub OIDC subject allowed to use the terraform-plan role."
+  type        = string
+  default     = "repo:bespinglobal-finalproject-kdt5@358798226/petclinic-infra@1464342666:environment:terraform-plan"
+}
+
+variable "web_deploy_identity" {
+  description = "Optional web deployment role to create in a new account. Leave null for an externally managed existing role."
+  type = object({
+    name         = string
+    oidc_subject = string
+  })
+  default = null
+}
