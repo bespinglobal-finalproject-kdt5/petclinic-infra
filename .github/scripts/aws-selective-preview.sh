@@ -23,7 +23,15 @@ done
 echo "## $1 서버 선택 삭제 미리보기" >> "$GITHUB_STEP_SUMMARY"
 if ! terraform -chdir=infra/envs/aws-prod plan -destroy -json -input=false -lock-timeout=90s \
     "-var-file=$work/inputs.tfvars" "${args[@]}" > "$work/events" 2> "$work/errors"; then
-  echo '계획 생성 실패. 보존 대상의 삭제 여부를 판정할 수 없습니다.' >> "$GITHUB_STEP_SUMMARY"
+  # 오류의 상세 본문에는 입력값이 들어갈 수 있어 원인 분류만 공개한다.
+  jq -r 'select(.type == "diagnostic" and .diagnostic.severity == "error") | .diagnostic |
+    if (.summary | test("moved resource"; "i")) then "운영 state에 아직 반영되지 않은 자원 주소 이동이 있어 선택 계획이 차단됐습니다."
+    elif (.summary | test("state lock"; "i")) then "다른 실행이 state를 잠그고 있습니다."
+    elif (.summary | test("cannot be destroyed"; "i")) then "선택 계획에 삭제 보호 자원이 포함됐습니다."
+    elif ((.summary + .detail) | test("AccessDenied|UnauthorizedOperation"; "i")) then "Plan 역할이 필요한 AWS 정보를 읽을 수 없습니다."
+    elif (.range.filename // "" | endswith("inputs.tfvars")) then "운영 입력 파일을 확인하세요."
+    else "Terraform 진단: " + (.summary | gsub("[^a-zA-Z0-9 ._-]"; "") | .[:100]) end' "$work/events" | sort -u | tee -a "$GITHUB_STEP_SUMMARY"
+  echo '계획 생성 실패. 보존 대상의 삭제 여부를 판정할 수 없습니다.' | tee -a "$GITHUB_STEP_SUMMARY"
   exit 1
 fi
 
@@ -55,5 +63,5 @@ outside=$(jq --argjson allowed "$allowed" '. - $allowed | length' "$work/deletes
   echo "**선택 밖 자원 삭제 예정 ${outside}건** (DB·DNS·인증서·S3·네트워크 포함)"
   echo
   echo "EC2가 삭제될 경우 연결된 루트 디스크도 함께 삭제됩니다. 이 실행은 계획만 조회했습니다."
-} >> "$GITHUB_STEP_SUMMARY"
+} | tee -a "$GITHUB_STEP_SUMMARY"
 [[ "$outside" == 0 ]]
