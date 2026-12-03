@@ -124,7 +124,7 @@ output "kubernetes_deploy" {
   }
 }
 locals {
-  # APP이 SSM에서 읽는 값과 운영자가 terraform output으로 보는 값이 일치하도록 같은 묶음을 두 곳에 쓴다.
+  # 운영자가 재구축 후 웹 파일을 올릴 버킷과 캐시를 갱신할 CloudFront ID를 한 번에 확인한다.
   web_deploy = {
     account_id      = var.aws_account_id
     region          = var.aws_region

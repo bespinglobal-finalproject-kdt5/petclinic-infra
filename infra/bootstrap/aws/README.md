@@ -22,8 +22,6 @@
 
 ### 현재 운영 계정 인수
 
-APP의 배포 역할을 사용하는 운영 계정에서는 `web_deploy_role_arn`에 해당 역할의 전체 ARN을 지정한다. PR Plan 역할에 이 인라인 정책과 배포 대상 SSM 파라미터의 조회 권한이 추가된다.
-
 운영 버킷이 이미 있으므로 처음부터 S3 backend를 쓴다. 같은 디렉터리에서 `terraform.tfvars`에 운영 계정 ID, `state_bucket_name = "petclinic-prod-tfstate-seoul"`, `distribution_id = "E2S61J2S8GRLW5"`를 지정한다.
 
 ```sh

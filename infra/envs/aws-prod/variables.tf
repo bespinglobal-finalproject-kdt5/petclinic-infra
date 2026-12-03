@@ -178,10 +178,3 @@ variable "azure_dr_nat_public_ip" {
     error_message = "Supply the Azure DR NAT IPv4 address."
   }
 }
-
-# APP 배포를 연결할 때만 기존 역할 이름을 준다. 역할이 없는 환경도 인프라를 먼저 구성할 수 있다.
-variable "web_deploy_role_name" {
-  description = "Existing GitHub OIDC role name. Set to grant APP its upload and configuration-read permissions."
-  type        = string
-  default     = null
-}
