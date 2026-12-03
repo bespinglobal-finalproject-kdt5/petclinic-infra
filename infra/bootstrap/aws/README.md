@@ -20,7 +20,11 @@
 
 이 절차가 준비하는 범위는 backend와 AWS 인증이다. 워크로드 자체의 정적 버킷 이름, 기존 도메인 위임 및 운영 WAF import ID도 테스트 계정에 맞춰야 전체 환경을 재구축할 수 있다.
 
-### 현재 운영 계정 인수
+### 현재 서울 PROD에서 변경을 적용할 때
+
+서울 PROD의 기존 bootstrap 자원 13개는 S3 버킷 `petclinic-prod-tfstate-seoul`의 `petclinic/bootstrap/terraform.tfstate`에 등록되어 있다. 새 checkout에서는 `backend_override.tf.example`을 `backend_override.tf`로 복사하고 운영 버킷을 지정해 `terraform init`한 뒤 기존 state로 plan한다. 서비스 자원은 같은 버킷의 `petclinic/aws-prod/terraform.tfstate`에서 따로 관리한다.
+
+### 기존 bootstrap 자원을 처음 등록할 때
 
 운영 버킷이 이미 있으므로 처음부터 S3 backend를 쓴다. 같은 디렉터리에서 `terraform.tfvars`에 운영 계정 ID, `state_bucket_name = "petclinic-prod-tfstate-seoul"`, `distribution_id = "E2S61J2S8GRLW5"`를 지정한다.
 

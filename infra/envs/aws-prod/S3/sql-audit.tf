@@ -157,6 +157,8 @@ data "archive_file" "eks_split" {
   type        = "zip"                                       # Lambda 배포 패키지.
   source_file = "${path.module}/functions/eks_log_split.py" # 스트림 이름을 보고 나누는 함수.
   output_path = "${path.module}/functions/eks_log_split.zip"
+  # 로컬과 GitHub Actions가 같은 Python 파일로 동일한 ZIP 해시를 만들도록 파일 권한을 고정한다.
+  output_file_mode = "0644"
 }
 
 locals {
