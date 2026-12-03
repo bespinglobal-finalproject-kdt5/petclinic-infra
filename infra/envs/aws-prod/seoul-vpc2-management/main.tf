@@ -70,6 +70,17 @@ resource "aws_route_table" "management_public" {
     gateway_id = aws_internet_gateway.management.id
   }
 
+  # 빌드 서버의 기본 경로는 인터넷으로 향한다. 두 DB 서브넷에 보낼 때는 VPC 사이의 사설 연결(피어링)을 타도록 목적지를 각각 지정한다.
+  route {
+    cidr_block                = var.db_1_cidr
+    vpc_peering_connection_id = var.service_peer_id
+  }
+
+  route {
+    cidr_block                = var.db_2_cidr
+    vpc_peering_connection_id = var.service_peer_id
+  }
+
   tags = merge(local.tags, { Name = "${local.name_prefix}-public-rtb" })
 }
 

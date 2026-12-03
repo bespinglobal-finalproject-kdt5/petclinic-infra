@@ -47,3 +47,12 @@ output "db_connection" {
     name = aws_db_instance.petclinic.db_name
   }
 }
+
+# 서브넷을 만드는 데 쓴 주소 범위를 관리 VPC에도 알려 준다. DB 서브넷을 바꿔도 두 곳에서 주소를 따로 수정할 필요가 없다.
+output "db_1_cidr" {
+  value = local.service_subnets["db_1"].cidr
+}
+
+output "db_2_cidr" {
+  value = local.service_subnets["db_2"].cidr
+}

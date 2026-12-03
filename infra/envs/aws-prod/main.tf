@@ -28,7 +28,10 @@ module "seoul_vpc1" {
 }
 
 module "seoul_vpc2" {
-  source            = "./seoul-vpc2-management"
+  source = "./seoul-vpc2-management"
+  # DB 서브넷 주소는 서비스 VPC가 정한다. 관리 VPC도 그 값을 받아야 같은 목적지로 요청을 보낸다.
+  db_1_cidr         = module.seoul_vpc1.db_1_cidr
+  db_2_cidr         = module.seoul_vpc1.db_2_cidr
   availability_zone = var.availability_zones[0]
   service_peer_id   = module.connectivity.peering_connection_id
   # 운영 설정에 적어 둔 현재 IP를 서버까지 전달해 Grafana 접속 주소를 유지한다.
