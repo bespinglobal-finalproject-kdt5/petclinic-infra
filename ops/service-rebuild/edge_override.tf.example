@@ -1,0 +1,22 @@
+# 전용 철거 checkout에만 설치한다. 일반 plan은 기존 삭제 보호를 유지한다.
+resource "aws_route53_zone" "delegated" {
+  lifecycle { prevent_destroy = false }
+}
+resource "aws_route53_record" "validation" {
+  lifecycle { prevent_destroy = false }
+}
+resource "aws_acm_certificate" "viewer" {
+  lifecycle {
+    create_before_destroy = true
+    prevent_destroy       = false
+  }
+}
+resource "aws_acm_certificate" "alb" {
+  lifecycle {
+    create_before_destroy = true
+    prevent_destroy       = false
+  }
+}
+resource "aws_s3_bucket" "static" {
+  force_destroy = true
+}

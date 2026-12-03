@@ -1,0 +1,12 @@
+resource "aws_s3_bucket" "access" {
+  force_destroy = true
+}
+resource "aws_s3_bucket" "audit_lock" {
+  force_destroy = true
+}
+resource "aws_s3_bucket" "archive" {
+  force_destroy = true
+}
+resource "aws_s3_bucket" "sql_audit" {
+  force_destroy = true
+}
