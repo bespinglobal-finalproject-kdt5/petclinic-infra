@@ -11,8 +11,13 @@ trap 'rm -rf -- "$work"' EXIT
 printf '%s\n' "$TF_VARS" > "$work/ci.tfvars"
 unset TF_VARS
 
+plan_file=()
+if [[ "$root" == infra/envs/aws-prod ]]; then
+  plan_file=("-out=$work/edge-review.tfplan")
+fi
+
 status=0
-terraform -chdir="$root" plan -json -input=false -lock-timeout=60s -detailed-exitcode \
+terraform -chdir="$root" plan "${plan_file[@]}" -json -input=false -lock-timeout=60s -detailed-exitcode \
   -var-file="$work/ci.tfvars" > "$work/events" 2> "$work/stderr" || status=$?
 case "$status" in
   0|2)
@@ -25,6 +30,10 @@ case "$status" in
       else error("Missing Terraform change summary") end
     ' "$work/events" > "$summary"
     cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+    if [[ "$root" == infra/envs/aws-prod ]]; then
+      terraform -chdir="$root" show -json "$work/edge-review.tfplan" \
+        | python3 .github/scripts/edge-plan-review.py | tee -a "$GITHUB_STEP_SUMMARY"
+    fi
     # EC2를 교체할 때도 기존 서버 한 대가 삭제 건수에 잡힌다.
     # 운영 Plan에 삭제가 하나라도 있으면 PR 검사를 실패시켜 어떤 자원이 사라지는지 먼저 확인하게 한다.
     if [[ "$root" == infra/envs/aws-prod ]]; then
