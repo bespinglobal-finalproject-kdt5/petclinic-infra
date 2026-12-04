@@ -9,6 +9,36 @@ GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검�
 
 개인·브랜치·모듈별 운영 state는 만들지 않는다. State는 DB 백업이 아니며 비밀 값이 들어갈 수 있다. state, 백업, plan은 Git·PR에 올리지 않는다. `.terraform.lock.hcl`은 provider 버전 기록이므로 커밋한다.
 
+## PROD state와 tfvars를 누가 읽었는지 확인하기
+
+기존 CloudTrail의 `S3 object writes` 선택자는 쓰기만 기록한다. 그래서 누군가 state나 tfvars를 다운로드해도 그 기록에는 나오지 않는다. `module.audit.aws_cloudtrail.s3_write`에 `GetObject` 선택자를 추가해 아래 두 파일의 다운로드도 기록한다.
+
+- `s3://petclinic-prod-tfstate-seoul/petclinic/aws-prod/terraform.tfstate`
+- `s3://petclinic-prod-tfstate-seoul/petclinic/aws-prod/config/terraform.tfvars.json`
+
+대상은 `envs/aws-prod/existing-prod.auto.tfvars`의 `terraform_audit_object_arns`에서 정하고 기존 S3 모듈에 전달한다. ARN은 AWS 파일의 전체 주소이며 파일 내용이나 비밀번호가 아니다. `equals`를 사용하므로 버킷 전체, 잠금 파일, bootstrap state는 이번 읽기 기록 범위에 포함하지 않는다. 과거 버전도 같은 객체 경로로 `GetObject`를 요청하면 대상에 포함된다.
+
+다른 환경에서는 `-var-file`로 그 환경의 ARN 목록을 지정한다. `backend.tf`의 설정은 일반 변수처럼 모듈에서 읽을 수 없으므로, backend나 공용 tfvars 경로를 옮길 때 이 목록도 함께 바꿔야 한다. S3에서 내려받는 tfvars에 이 변수를 별도로 넣지 않았다면 기존 PROD의 자동 설정 파일 값이 적용된다.
+
+### 무엇이 바뀌고 언제부터 기록되나?
+
+기존 관리 이벤트와 S3 쓰기 기록은 유지한다. 기존 트레일 `petclinic-prod-s3-write-events`에 읽기 선택자 하나를 추가하며, 기존 이름과 Terraform 관리 주소를 유지한다. 파일을 읽을 IAM 권한을 새로 주거나 state와 tfvars의 내용을 바꾸는 작업은 아니다.
+
+**PR을 병합하는 것만으로 기록이 시작되지는 않는다.** 담당자가 서비스 Terraform의 일반 plan에서 트레일의 선택자 변경을 확인하고 apply한 뒤부터 수집된다. 적용 전에 수집하지 않았던 읽기 기록은 복원되지 않는다. S3 데이터 이벤트 수집 및 로그 저장에는 추가 비용이 발생할 수 있어 두 파일로 범위를 제한한다.
+
+### 담당자는 어디서 확인하나?
+
+1. 적용 후 팀원이 기존 절차로 S3에서 tfvars를 내려받거나 PROD plan을 실행한다. Terraform은 plan 과정에서 state를 읽는다.
+2. CloudTrail 로그가 전달된 뒤 감사 로그 읽기 권한이 있는 담당자가 `petclinic-prod-audit-cloudtrail-723926525504` 버킷을 연다.
+3. `cloudtrail-data/AWSLogs/723926525504/CloudTrail/ap-northeast-2/` 아래 해당 날짜의 `.json.gz` 파일을 내려받아 압축을 풀고, `eventName = GetObject`와 위 두 파일의 경로를 확인한다. 한 번의 다운로드가 반드시 로그 한 줄과 일치하는 것은 아니다.
+4. `eventTime`은 시각, `requestParameters.bucketName/key`는 대상 파일, `userIdentity.arn`은 사용자 또는 역할 세션, `sourceIPAddress`는 접속 IP다. 실패 요청과 구분하려면 `errorCode`도 확인한다.
+
+팀원들이 같은 `petclinic-team-terraform-plan` 역할을 쓰므로 역할 이름만으로는 사람을 구분할 수 없다. 해당 세션을 발급한 `AssumeRole` 관리 이벤트와 연결해 원래 개인 IAM 사용자를 확인한다. 팀원이 적은 세션 이름만으로 신원을 단정하지 않는다. 기본 CloudTrail **이벤트 기록** 화면에는 S3 데이터 이벤트가 표시되지 않으므로 위 로그 파일에서 확인한다.
+
+현재 감사 트레일은 서비스 state에서 관리한다. 서비스 `destroy`로 트레일을 삭제하면 이후 읽기 기록 수집도 중단된다. 감사 버킷은 `force_destroy = false`라 객체가 남아 있으면 버킷 삭제가 실패할 수 있다. 이번 PR은 이 삭제 정책을 바꾸지 않으며, 저장된 로그에는 기존 수명주기 규칙이 적용된다. 재구축 후 트레일이 다시 활성화되면 그 시점부터 수집한다.
+
+[AWS의 S3 데이터 이벤트 설명](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html) · [파일별 이벤트 선택 조건](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/filtering-data-events.html)
+
 ## Azure DR backend와 팀 접근
 
 두 실행 루트는 서로의 state를 참조하지 않는다. Azure 스토리지 계정과 컨테이너는 `FINAL`에 Azure DR 워크로드와 별도로 준비하므로 워크로드의 `terraform destroy` 범위에서 제외된다. `FINAL` 리소스 그룹 자체를 삭제하면 저장소도 함께 삭제된다.

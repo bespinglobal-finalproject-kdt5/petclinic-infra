@@ -72,6 +72,9 @@ module "audit" {
   eks_log_group_name = module.eks.cluster_log_group_name   # EKS api·audit·authenticator 로그 그룹.
   grafana_role_name  = module.seoul_vpc2.grafana_role_name # 관리 VPC Grafana EC2 역할.
   rds_log_group_name = module.rds_cloud_log.postgresql_log_group_name
+
+  # 모듈에 PROD 경로를 고정하지 않고 환경 설정에서 기록할 파일을 전달한다.
+  terraform_audit_object_arns = var.terraform_audit_object_arns
 }
 
 module "connectivity" {
