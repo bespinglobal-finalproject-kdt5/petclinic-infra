@@ -1,6 +1,7 @@
 # Keys match the existing inline policy names and their Terraform addresses.
 locals {
-  state_key = "petclinic/aws-prod/terraform.tfstate"
+  state_key       = "petclinic/aws-prod/terraform.tfstate"
+  prod_inputs_key = "petclinic/aws-prod/config/terraform.tfvars.json"
   plan_policies = merge(
     {
       PetClinicPlanReadAuditResources = [
@@ -210,6 +211,12 @@ locals {
         },
       ]
       PetClinicTerraformPlanState = [
+        {
+          # 팀원은 배포 담당자가 올린 동일한 PROD 설정을 읽어 plan한다.
+          Effect   = "Allow"
+          Action   = "s3:GetObject"
+          Resource = "arn:aws:s3:::${aws_s3_bucket.state.id}/${local.prod_inputs_key}"
+        },
         {
           Effect   = "Allow"
           Action   = "s3:ListBucket"
