@@ -1,0 +1,27 @@
+#cloud-config
+# 첫 부팅 때 Docker와 Compose 스택만 올린다. VM 리소스 정의는 vm.tf.
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+write_files:
+  - path: /opt/observability/docker-compose.yml
+    encoding: b64
+    permissions: "0644"
+    content: ${compose_b64}
+  - path: /opt/observability/prometheus.yml
+    encoding: b64
+    permissions: "0644"
+    content: ${prometheus_b64}
+  - path: /opt/observability/loki-config.yaml
+    encoding: b64
+    permissions: "0644"
+    content: ${loki_b64}
+  - path: /opt/observability/.env
+    encoding: b64
+    permissions: "0600"
+    content: ${env_b64}
+runcmd:
+  - systemctl enable --now docker
+  - usermod -aG docker ${admin_username}
+  - cd /opt/observability && docker compose --env-file .env up -d
