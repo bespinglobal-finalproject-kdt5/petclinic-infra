@@ -38,13 +38,15 @@ role_arn = arn:aws:iam::723926525504:role/petclinic-team-terraform-plan
 region = ap-northeast-2
 ```
 
-저장소 루트에서 아래 첫 명령으로 계정 번호와 팀원용 역할을 확인한다. 서비스 디렉터리에 실제 PROD 입력값을 준비하고 plan을 실행한다.
+저장소 루트에서 아래 첫 명령으로 계정 번호와 팀원용 역할을 확인한다. 배포 담당자가 S3에 올린 실제 PROD 입력값을 내려받아 plan을 실행한다.
 
 ```sh
 export AWS_PROFILE=petclinic-prod-plan
 aws sts get-caller-identity --query '[Account,Arn]' --output text
 terraform -chdir=infra/envs/aws-prod init
-terraform -chdir=infra/envs/aws-prod plan
+umask 077
+aws s3 cp s3://petclinic-prod-tfstate-seoul/petclinic/aws-prod/config/terraform.tfvars.json infra/envs/aws-prod/terraform.tfvars.json
+terraform -chdir=infra/envs/aws-prod plan -input=false -lock-timeout=2m -var-file=terraform.tfvars.json
 ```
 
 AWS CLI 로그인은 성공하지만 Terraform 1.12에서 자격 증명을 찾지 못하면 다음 CLI 중계 프로필을 추가하고 `AWS_PROFILE=petclinic-prod-plan-tf`를 사용한다. AWS CLI가 같은 팀원용 역할의 임시 자격 증명을 Terraform에 전달한다.
@@ -79,3 +81,13 @@ terraform plan -out=bootstrap.tfplan
 bootstrap이 새 웹 역할도 관리할 때는 `web_deploy_identity = { name = "petclinic-web-deploy", oidc_subject = "해당 저장소 s3-deploy의 정확한 subject" }`를 설정하고 출력 `web_deploy_role_arn`을 사용한다. 기존 PROD에서 외부 관리 역할을 유지할 때는 이 입력을 비워 둔다. 계정에 GitHub OIDC가 이미 있으면 위의 계정 인수 절차로 중복 생성을 방지한다.
 
 Kubernetes 배포 작업의 계정과 권한은 [EKS 배포용 SSM 설정](../../../docs/kubernetes-ssm.md)을 따른다. 팀원용 plan 역할은 동일한 환경 경로에서 파라미터 값과 태그를 조회한다. 서비스 tfvars와 bootstrap의 `environment`가 같아야 한다.
+
+### PROD 입력 파일 갱신
+
+배포 담당자는 실제 PROD plan으로 검토한 입력 파일을 같은 state 버킷의 `petclinic/aws-prod/config/terraform.tfvars.json`에 업로드한다. 팀원용 역할에는 이 객체의 읽기 권한만 부여한다. 기존 버전은 버킷의 버전 관리에 따라 보존되므로 입력 파일 전체를 민감한 운영 정보로 취급한다.
+
+```sh
+aws s3 cp infra/envs/aws-prod/terraform.tfvars.json s3://petclinic-prod-tfstate-seoul/petclinic/aws-prod/config/terraform.tfvars.json --sse AES256
+```
+
+업로드하는 파일은 배포 담당자의 실행 환경에 있는 실제 입력이다. S3 객체의 내용은 Terraform 리소스로 관리하지 않는다. 팀원이 내려받은 파일은 저장소의 `*.tfvars.json` 제외 규칙으로 Git에서 제외한다. 기존에 같은 이름의 파일을 Git으로 추적했다면 별도로 정리한다.
