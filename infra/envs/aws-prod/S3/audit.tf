@@ -148,7 +148,6 @@ resource "aws_cloudtrail" "management" {
   include_global_service_events = true                        # IAM 등 글로벌 서비스 이벤트를 포함한다.
   is_multi_region_trail         = true                        # 모든 리전 이벤트를 한 트레일로 모은다.
   is_organization_trail         = false                       # Organizations 전체 트레일은 쓰지 않는다.
-  recursive_logging             = false                       # 로그를 넣는 동작 자체를 다시 기록하지 않는다.
 
   advanced_event_selector {
     name = "Management events" # 관리 이벤트만 고른다.
@@ -171,7 +170,6 @@ resource "aws_cloudtrail" "s3_write" {
   include_global_service_events = true                        # 다중 리전 트레일의 필수 옵션. 실제 수집은 아래 Data 선택자로 제한한다.
   is_multi_region_trail         = true                        # 모든 리전의 S3 Write를 모은다.
   is_organization_trail         = false                       # Organizations 전체 트레일은 쓰지 않는다.
-  recursive_logging             = false                       # 이 버킷에 쓰는 동작을 다시 기록하지 않는다.
 
   advanced_event_selector {
     name = "S3 object writes" # S3 객체 쓰기만 고른다.
