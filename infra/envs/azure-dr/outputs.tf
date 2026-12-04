@@ -14,3 +14,24 @@ output "vm_public_ip" {
 output "vm_ssh" {
   value = "ssh ${var.vm_admin_username}@${azurerm_public_ip.vm.ip_address}"
 }
+
+output "grafana_public_ip" {
+  value = module.grafana_vm.public_ip
+}
+
+output "grafana_private_ip" {
+  value = module.grafana_vm.private_ip
+}
+
+output "grafana_private_cidr" {
+  description = "Allocated Grafana NIC /32. Pass into a later NSG allow rule."
+  value       = module.grafana_vm.private_cidr
+}
+
+output "grafana_ssh" {
+  value = module.grafana_vm.ssh
+}
+
+output "grafana_url" {
+  value = module.grafana_vm.url
+}

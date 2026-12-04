@@ -1,0 +1,36 @@
+variable "resource_group_name" {
+  type = string # 이미 있는 Pet-DR RG 이름. 모듈이 RG를 만들지 않음
+}
+
+variable "location" {
+  type = string # RG 지역. 보통 Korea Central
+}
+
+variable "zone" {
+  type = string # 가용영역 번호. VM·공인 IP가 같이 씀
+}
+
+variable "subnet_id" {
+  type        = string # Pet-DR-private-1 의 Azure ID
+  description = "Pet-DR-private-1. Private IP is assigned by Azure at create."
+}
+
+variable "my_ip" {
+  type        = string # 노트북 공인 IPv4. /32는 NSG에서 붙임
+  description = "Laptop public IPv4. NSG appends /32."
+}
+
+variable "admin_username" {
+  type = string # SSH 계정. 루트 azure-dr의 vm_admin_username
+}
+
+variable "ssh_public_key" {
+  type = string # ssh-rsa/ed25519 공개키 한 줄. DR-DB-key 짝
+}
+
+variable "grafana_admin_password" {
+  type        = string
+  sensitive   = true
+  default     = "petclinic" # 연습용. 상위 모듈에서 덮어쓸 수 있음. state·custom_data에 들어감
+  description = "Grafana admin 비밀번호. Compose .env 로 전달."
+}
