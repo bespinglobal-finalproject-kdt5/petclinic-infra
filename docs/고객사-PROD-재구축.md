@@ -27,7 +27,7 @@
 | 웹 파일 배포 | APP 저장소의 GitHub Actions는 배포 설정에 지정된 S3 버킷과 CloudFront를 사용한다. | 인프라를 재구축한 뒤 `terraform output -json web_deploy`에서 현재 버킷명과 CloudFront ID를 확인한다. 값이 바뀌었다면 다음 웹 배포 전에 GitHub Actions의 배포 대상과 권한을 맞춘다. |
 | EKS 배포 | 서브넷·IAM 역할·DB 접속 정보를 개별 출력에서 확인했다. | Terraform이 새 값을 `kubernetes_deploy` 출력에 모은다. Kubernetes 배포 설정에 이 값을 반영해 EKS의 WAS(백엔드)를 배포한다. |
 
-사용자가 보호자 목록을 열면 **EKS에서 실행 중인 WAS(백엔드)가 운영 DB(RDS)에 접속해** 보호자 정보를 읽는다. 백업을 복원한 뒤에는 복구 스크립트가 관리 EC2를 통해 RDS의 데이터를 확인한다. 빌드 테스트는 GitHub 러너에서 임시 PostgreSQL을 사용한다. 따라서 빌드 EC2 전용 경로를 만들 필요가 없다. 아래 `/32`는 기존 보안 그룹 규칙에 지정하는 IP 한 개를 뜻한다. [WAS DB 접속 설정](https://github.com/bespinglobal-finalproject-kdt5/kubernetes/blob/fe8cd62d4653af58c6267b0c4bf8b70098f14734/apps/was/deployment.yaml#L81-L91) · [빌드 테스트용 DB](https://github.com/bespinglobal-finalproject-kdt5/petclinic-app/blob/b541c61b1a2dbbef92a3149c332f723d4202599e/.github/workflows/was-build-image.yml#L111-L126) · [복구 스크립트](../.github/recovery/run.py) · [RDS 수신 규칙](../infra/envs/aws-prod/seoul-vpc1-service/rds-security-groups.tf)
+사용자가 보호자 목록을 열면 **EKS에서 실행 중인 WAS(백엔드)가 운영 DB(RDS)에 접속해** 보호자 정보를 읽는다. 빌드 테스트는 GitHub 러너에서 임시 PostgreSQL을 사용한다. 따라서 빌드 EC2 전용 경로를 만들 필요가 없다. 아래 `/32`는 기존 보안 그룹 규칙에 지정하는 IP 한 개를 뜻한다. [WAS DB 접속 설정](https://github.com/bespinglobal-finalproject-kdt5/kubernetes/blob/fe8cd62d4653af58c6267b0c4bf8b70098f14734/apps/was/deployment.yaml#L81-L91) · [빌드 테스트용 DB](https://github.com/bespinglobal-finalproject-kdt5/petclinic-app/blob/b541c61b1a2dbbef92a3149c332f723d4202599e/.github/workflows/was-build-image.yml#L111-L126) · [RDS 수신 규칙](../infra/envs/aws-prod/seoul-vpc1-service/rds-security-groups.tf)
 
 ```hcl
 # 기존 DB 보안 그룹. 새 서버가 .61을 받아도 접속 허용 대상은 .58이다.
@@ -40,7 +40,7 @@ build_host_cidr = "${module.seoul_vpc2.build_private_ip}/32"
 cidr_ipv4 = var.build_host_cidr
 ```
 
-기존 PROD의 데이터까지 되살리는 절차는 복구 가이드에서 확인할 수 있다. 인프라를 만들기 전 복구점을 확인하고, 복구 뒤에는 웹 화면과 보호자 데이터까지 검사한다. [운영 복구 절차와 보존 범위](aws-recovery.md)
+서울 PROD를 다시 만들 때는 RDS 콘솔에서 최종 스냅샷 상태가 `available`인지 확인하고, 새 DB를 만들기 전에 `restore_snapshot_identifier`에 그 스냅샷을 지정한다. 웹과 WAS를 다시 배포한 뒤 PetClinic 화면에서 스냅샷을 찍기 전부터 있던 보호자를 조회해 진료 기록이 돌아왔는지 확인한다. Azure에서 장애 대응 중 추가한 기록은 AWS 최종 스냅샷 이후의 데이터이므로 별도로 대조해야 한다.
 
 ## 반영 순서
 
