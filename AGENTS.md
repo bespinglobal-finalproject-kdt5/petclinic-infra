@@ -37,6 +37,6 @@
 
 ## 검증과 운영 적용
 
-- Terraform 변경은 CI에 정의된 `fmt`, `validate`와 해당 모듈 테스트로 검증한다. mock 테스트, 실제 AWS·Azure plan, 실제 apply 중 어디까지 수행했는지 구분한다. [CI 검사](.github/workflows/terraform-check.yml)
+- Terraform 변경은 PR에서 실행되는 `fmt`, `validate`, TFLint, Checkov 결과를 확인한다. 실제 AWS·Azure plan이나 apply를 수행했다면 대상 환경과 결과를 구분해 적는다. [CI 검사](.github/workflows/terraform-check.yml)
 - PROD 작업은 계정·리전·state 경로를 확인한다. GitHub 로그인 역할을 바꾸는 작업은 bootstrap state, 서비스 자원을 바꾸는 작업은 서비스 state를 사용한다. [AWS 초기 설정](infra/bootstrap/aws/README.md) · [state 운영 절차](infra/STATE.md)
 - PR 작성·병합, 운영 `apply`, 운영 `destroy`는 서로 다른 작업이다. 요청받은 범위에서 실행하고, 실행 결과를 보고한다. 실제 비밀번호, Secret 전체 값, state 파일, 저장된 plan은 커밋·댓글에 넣지 않는다.

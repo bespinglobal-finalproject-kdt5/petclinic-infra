@@ -15,7 +15,7 @@
 
 2. `terraform init` 후 `terraform plan -out=bootstrap.tfplan`, `terraform apply bootstrap.tfplan`을 실행한다. 최초에는 로컬 state를 사용한다. 계정에 GitHub OIDC 공급자가 이미 있고 다른 팀이 관리한다면 먼저 소유권을 확인한다. 이 루트에서 관리하기로 한 기존 공급자는 plan 전에 `terraform import aws_iam_openid_connect_provider.github arn:aws:iam::<계정ID>:oidc-provider/token.actions.githubusercontent.com`으로 연결한다.
 3. `cp backend_override.tf.example backend_override.tf` 후 `terraform init -migrate-state -backend-config="bucket=실제버킷이름"`으로 bootstrap state를 S3로 이관한다. 다음 checkout에서도 같은 override 파일을 준비하고 같은 버킷으로 `terraform init`한다. 로컬 state와 plan에는 민감한 정보가 들어갈 수 있다.
-4. 사용하려는 GitHub Environment에서 `AWS_ROLE_TO_ASSUME`와 `AWS_TF_STATE_BUCKET`을 각각 동명의 의미를 갖는 Terraform 출력 `aws_role_to_assume`, `aws_tf_state_bucket` 값으로 설정한다. 현재 워크플로와 역할의 신뢰 정책은 이 저장소의 `terraform-plan` Environment에 고정돼 있다. 테스트 계정을 운영과 동시에 연결하려면 테스트 전용 Environment, 이를 선택하는 workflow, 해당 역할의 정확한 OIDC subject를 함께 구성한다. 운영 Environment 변수를 테스트 값으로 덮어쓰면 운영 PR Plan도 테스트 계정을 보게 된다.
+4. 배포 담당자는 대상 계정의 자격 증명과 state 버킷을 확인한다. 현재 PR 검사는 backend 없이 실행하므로 GitHub Environment에 plan용 값을 등록하는 단계는 생략한다.
 5. 워크로드 루트에서 `terraform init -backend-config="bucket=실제버킷이름"`으로 시작한다. CloudFront 배포를 생성한 뒤 ID를 bootstrap의 `distribution_id`에 설정하고 bootstrap을 다시 적용하면 역할에 해당 배포에 한정된 조회 권한이 붙는다.
 
 이 절차가 준비하는 범위는 backend와 AWS 인증이다. 워크로드 자체의 정적 버킷 이름, 기존 도메인 위임 및 운영 WAF import ID도 테스트 계정에 맞춰야 전체 환경을 재구축할 수 있다.

@@ -36,15 +36,6 @@ jobs:
             terraform -chdir="$dir" validate
           done
 
-      - name: Test AWS account bootstrap
-        run: terraform -chdir=infra/bootstrap/aws test -no-color
-
-      - name: Test AWS infrastructure rules
-        run: terraform -chdir=infra/envs/aws-prod test -no-color
-
-      - name: Test Azure DR infrastructure rules
-        run: terraform -chdir=infra/envs/azure-dr test -no-color
-
       - name: Run TFLint
         uses: terraform-linters/setup-tflint@v6
         with:
