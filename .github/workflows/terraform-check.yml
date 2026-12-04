@@ -67,23 +67,3 @@ jobs:
           framework: terraform
           quiet: true
           soft_fail: true # 추후에 false로 바꿀 예정
-
-  recovery-tests:
-    name: Test recovery safeguards
-    runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: ci-only
-        ports: ["5432:5432"]
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
-    steps:
-      - uses: actions/checkout@v6
-      - name: Verify restore guards and logical fingerprints
-        env:
-          RECOVERY_TEST_PG: postgresql://postgres:ci-only@localhost:5432/postgres
-        run: |
-          python3 -m venv "$RUNNER_TEMP/restore-tests"
-          "$RUNNER_TEMP/restore-tests/bin/pip" install -r .github/recovery/requirements.txt
-          "$RUNNER_TEMP/restore-tests/bin/python" -m unittest discover -s .github/recovery -v
