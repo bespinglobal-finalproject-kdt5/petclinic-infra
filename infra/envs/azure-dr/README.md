@@ -17,7 +17,7 @@
 
 ### PR에서 검증하는 항목
 
-GitHub Actions는 두 환경에서 `fmt`, `init -backend=false -lockfile=readonly`, `validate`, `test`를 실행한다. [Azure 테스트](tests/dr.tftest.hcl)는 mock provider로 서브넷·NAT 연결, PostgreSQL의 위임 서브넷·사설 DNS·공인 접속 차단, VM의 NIC·SSH 허용 범위를 검사한다. CI에는 Azure 자격 증명이 필요 없다.
+GitHub Actions는 `fmt`, `init -backend=false -lockfile=readonly`, `validate`, TFLint와 Checkov를 실행한다. CI에는 Azure 자격 증명이 필요 없다. 실제 Azure 변경 목록은 담당자가 아래 plan으로 확인한다.
 
 ### 팀원이 Azure 환경에 연결하는 방법
 

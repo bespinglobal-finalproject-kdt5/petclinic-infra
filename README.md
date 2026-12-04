@@ -53,7 +53,7 @@ EKS 컨트롤 플레인 로그는 CloudWatch Logs에서 Lambda로 전달된다. 
 
 ## 작업별 문서
 
-GitHub Actions는 `main` 대상 PR에서 Terraform 포맷·유효성·mock 테스트를 검사한다. 인프라 변경 PR에서는 OIDC로 인증해 AWS 운영 및 Azure DR plan을 실행한다. AWS 워크로드 state는 서울 S3, Azure DR state는 Azure Blob에 저장한다. 운영 담당자는 병합된 `main`에서 검토한 plan을 적용한다. [PR Plan 워크플로](.github/workflows/terraform-plan.yml) 서브넷 ID는 운영 루트 출력에서, 리소스 역할은 `project`·`environment`·`component` 태그에서 확인한다.
+GitHub Actions는 `main` 대상 PR에서 Terraform 형식과 구성을 검증하고 TFLint와 Checkov를 실행한다. AWS 워크로드 state는 서울 S3, Azure DR state는 Azure Blob에 저장한다. 운영 담당자는 병합된 `main`에서 해당 환경의 plan을 직접 검토하고 저장한 계획을 적용한다. 서브넷 ID는 운영 루트 출력에서, 리소스 역할은 `project`·`environment`·`component` 태그에서 확인한다. [PR 검사](.github/workflows/terraform-check.yml) · [배포 절차](infra/STATE.md)
 
 | 작업 | 문서 |
 |---|---|

@@ -1,6 +1,6 @@
 # Terraform 실행과 state 관리
 
-GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검증 및 AWS·Azure mock plan 테스트를 실행한다. CI는 클라우드 자격 증명 없이 동작한다. 실제 `plan`과 `apply`는 배포 권한을 부여받은 담당자가 해당 환경에서 실행한다.
+GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검증, TFLint와 Checkov를 실행한다. CI는 클라우드 자격 증명 없이 동작한다. 실제 `plan`과 `apply`는 배포 권한을 부여받은 담당자가 해당 환경에서 실행한다.
 
 | 작업 폴더 | 공유 state |
 |---|---|
