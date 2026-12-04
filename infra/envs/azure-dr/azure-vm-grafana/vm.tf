@@ -8,7 +8,7 @@ locals {
 }
 
 resource "azurerm_public_ip" "this" {           # 노트북 SSH용 공인 IP. Standard SKU는 Static만 가능
-  name                = "Pet-DR-grafana"    # Azure 리소스 이름
+  name                = "Pet-DR-grafana"        # Azure 리소스 이름
   resource_group_name = var.resource_group_name # 기존 DR 리소스 그룹에 넣음
   location            = var.location            # RG와 같은 지역 (Korea Central)
   allocation_method   = "Static"                # 재부팅해도 공인 IP가 안 바뀜. 사설 IP 고정과는 별개
