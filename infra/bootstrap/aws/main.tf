@@ -55,21 +55,18 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 resource "aws_iam_role" "plan" {
-  name = "petclinic-github-terraform-plan"
+  name = "petclinic-team-terraform-plan"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Action    = "sts:AssumeRoleWithWebIdentity"
-      Principal = { Federated = aws_iam_openid_connect_provider.github.arn }
-      Condition = {
-        StringEquals = {
-          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = var.plan_oidc_subject
-        }
-      }
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = sort(tolist(var.team_plan_user_arns)) }
     }]
   })
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "view_only" {
@@ -77,7 +74,7 @@ resource "aws_iam_role_policy_attachment" "view_only" {
   policy_arn = "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
 }
 
-output "aws_role_to_assume" {
+output "team_plan_role_arn" {
   value = aws_iam_role.plan.arn
 }
 

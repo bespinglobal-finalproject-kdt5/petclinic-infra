@@ -47,7 +47,7 @@ EKS 컨트롤 플레인 로그는 CloudWatch Logs에서 Lambda로 전달된다. 
 | EKS 클러스터·노드·애드온, 컨트롤러 IAM | [eks/](infra/envs/aws-prod/eks/) |
 | CloudFront·WAF·VPC Origin, 정적 S3·OAC, Route 53·ACM (`module.cloudfront`) | [cloudfront/](infra/envs/aws-prod/cloudfront/) |
 | VPC 피어링, 관리 EC2 → EKS·RDS, EKS → RDS 보안 그룹 규칙 | [connectivity/](infra/envs/aws-prod/connectivity/) |
-| 계정 초기 설정, GitHub OIDC·Plan 역할, AWS state 버킷 | [bootstrap/aws/](infra/bootstrap/aws/) · [Plan 역할 정책](infra/bootstrap/aws/policies.tf) |
+| 계정 초기 설정, GitHub OIDC·팀원용 plan 역할, AWS state 버킷 | [bootstrap/aws/](infra/bootstrap/aws/) · [Plan 역할 정책](infra/bootstrap/aws/policies.tf) |
 | CloudTrail·CloudWatch·Lambda·Firehose·로그 S3 | [S3/](infra/envs/aws-prod/S3/) |
 | Azure DR의 VM·VNet·사설 DB | [azure-dr/](infra/envs/azure-dr/) |
 

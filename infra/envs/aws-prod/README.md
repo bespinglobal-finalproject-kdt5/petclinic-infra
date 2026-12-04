@@ -89,7 +89,7 @@ CloudFront 원본을 연결할 때는 서울 서비스 서브넷의 여유 IP, V
 
 ### 새 계정 준비와 내부 ALB 교체
 
-계정의 state 버킷과 GitHub Actions Plan 역할을 먼저 준비한다. [AWS 계정 초기 설정](../../bootstrap/aws/README.md)
+계정의 state 버킷과 팀원용 plan 역할을 먼저 준비한다. [AWS 계정 초기 설정](../../bootstrap/aws/README.md)
 
 EKS 컨트롤러가 내부 ALB를 재생성하면 ARN도 바뀐다. 공개 모드에서 Terraform은 클러스터 이름과 `petclinic/petclinic-internal` Gateway 태그로 ALB를 다시 찾고 내부용·서울 서비스 VPC인지 검증한다. 이 조회는 plan/apply 시 실행된다. CloudFront에서 기존 VPC origin이 이미 연결돼 있다면 연결 해제와 새 origin 배포 순서가 필요하다. 재배포 후에는 운영 도메인에서 웹 화면을 열고 보호자 조회 요청이 새 ALB를 거쳐 EKS의 WAS까지 도달하는지 확인한다. [PROD 재구축 안내](../../../docs/고객사-PROD-재구축.md)
 
