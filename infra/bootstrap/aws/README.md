@@ -1,6 +1,6 @@
 # AWS 계정 초기 설정
 
-이 디렉터리를 계정마다 한 번 운영해 S3 state 버킷, GitHub OIDC 공급자, PR Plan 역할을 준비한다. 이후에도 이 구성의 변경은 같은 bootstrap state에서 적용한다. 운영 인프라와 bootstrap은 서로 다른 state 키를 사용한다.
+이 디렉터리를 계정마다 한 번 운영해 S3 state 버킷, GitHub OIDC 공급자, 팀원용 plan 역할을 준비한다. 이후에도 이 구성의 변경은 같은 bootstrap state에서 적용한다. 운영 인프라와 bootstrap은 서로 다른 state 키를 사용한다.
 
 ### 새 계정
 
@@ -9,7 +9,8 @@
    ```hcl
    aws_account_id     = "123456789012"
    state_bucket_name  = "petclinic-tfstate-123456789012"
-   environment        = "test"
+   team_plan_user_arns = ["arn:aws:iam::123456789012:user/example-team-member"]
+   environment         = "test"
    static_bucket_name = "petclinic-test-static-123456789012"
    ```
 
@@ -24,6 +25,36 @@
 
 서울 PROD의 기존 bootstrap 자원 13개는 S3 버킷 `petclinic-prod-tfstate-seoul`의 `petclinic/bootstrap/terraform.tfstate`에 등록되어 있다. 새 checkout에서는 `backend_override.tf.example`을 `backend_override.tf`로 복사하고 운영 버킷을 지정해 `terraform init`한 뒤 기존 state로 plan한다. 서비스 자원은 같은 버킷의 `petclinic/aws-prod/terraform.tfstate`에서 따로 관리한다.
 
+### 팀원이 같은 PROD state로 plan을 실행하는 방법
+
+계정 운영자는 bootstrap 입력 `team_plan_user_arns`에 해당 계정에서 승인한 사용자의 ARN을 명시한다. 역할은 `sts:AssumeRole`로 전환한다. 팀원용 역할에는 AWS 관리형 `ViewOnlyAccess`와 [서비스별 조회 정책](policies.tf)이 붙는다. S3에서는 서비스 state를 읽고 그 state의 `.tflock` 파일에 한해 쓰고 지울 수 있다. state 읽기는 그 안의 민감한 값에도 접근을 허용한다. 팀원 개인에게 이미 부여된 관리자 권한은 별도로 관리한다.
+
+팀원은 자신의 AWS CLI 설정에 다음 프로필을 추가한다. `source_profile`에 개인 PROD 로그인 프로필 이름을 넣는다.
+
+```ini
+[profile petclinic-prod-plan]
+source_profile = my-prod-login
+role_arn = arn:aws:iam::723926525504:role/petclinic-team-terraform-plan
+region = ap-northeast-2
+```
+
+저장소 루트에서 아래 첫 명령으로 계정 번호와 팀원용 역할을 확인한다. 서비스 디렉터리에 실제 PROD 입력값을 준비하고 plan을 실행한다.
+
+```sh
+export AWS_PROFILE=petclinic-prod-plan
+aws sts get-caller-identity --query '[Account,Arn]' --output text
+terraform -chdir=infra/envs/aws-prod init
+terraform -chdir=infra/envs/aws-prod plan
+```
+
+AWS CLI 로그인은 성공하지만 Terraform 1.12에서 자격 증명을 찾지 못하면 다음 CLI 중계 프로필을 추가하고 `AWS_PROFILE=petclinic-prod-plan-tf`를 사용한다. AWS CLI가 같은 팀원용 역할의 임시 자격 증명을 Terraform에 전달한다.
+
+```ini
+[profile petclinic-prod-plan-tf]
+region = ap-northeast-2
+credential_process = aws configure export-credentials --profile petclinic-prod-plan --format process
+```
+
 ### 기존 bootstrap 자원을 처음 등록할 때
 
 운영 버킷이 이미 있으므로 처음부터 S3 backend를 쓴다. 같은 디렉터리에서 `terraform.tfvars`에 운영 계정 ID, `state_bucket_name = "petclinic-prod-tfstate-seoul"`, `distribution_id = "E2S61J2S8GRLW5"`를 지정한다.
@@ -35,16 +66,16 @@ terraform init -backend-config="bucket=petclinic-prod-tfstate-seoul"
 terraform plan -out=bootstrap.tfplan
 ```
 
-인수 계획은 운영 버킷과 설정 4개, OIDC 공급자 1개, 역할 1개, 권한 연결 1개, 인라인 정책 6개로 총 13개다. 추가·변경·삭제 없이 import만 표시되는지 확인하고 저장한 plan을 적용한다. PR Plan 역할은 워크로드 state를 읽고 해당 잠금 파일만 쓸 수 있다. bootstrap state 변경은 계정 운영자가 수행한다.
+인수 계획은 운영 버킷과 설정 4개, OIDC 공급자 1개, 역할 1개, 권한 연결 1개, 인라인 정책 6개로 총 13개다. 추가·변경·삭제 없이 import만 표시되는지 확인하고 저장한 plan을 적용한다. 팀원용 plan 역할은 워크로드 state를 읽고 해당 잠금 파일만 쓸 수 있다. bootstrap state 변경은 계정 운영자가 수행한다.
 
 ### 재구축 후 웹 배포 대상 전달
 
-서비스를 지워도 GitHub OIDC, PR plan 역할, 웹 배포 역할은 유지한다. 새 계정에서는 해당 계정의 OIDC와 웹 배포 역할을 먼저 준비한다. 웹 역할은 petclinic-app 저장소의 s3-deploy Environment가 발급하는 실제 OIDC subject와 AWS audience만 신뢰하도록 설정한다. 해당 역할 ARN을 그 Environment의 `AWS_WEB_BUILD_IMAGE_S3_ROLE_ARN`에 등록한다. 기존 역할은 현재 신뢰 정책과 관리 위치부터 확인한다.
+서비스를 지워도 GitHub OIDC, 팀원용 plan 역할, 웹 배포 역할은 유지한다. 새 계정에서는 해당 계정의 OIDC와 웹 배포 역할을 먼저 준비한다. 웹 역할은 petclinic-app 저장소의 s3-deploy Environment가 발급하는 실제 OIDC subject와 AWS audience만 신뢰하도록 설정한다. 해당 역할 ARN을 그 Environment의 `AWS_WEB_BUILD_IMAGE_S3_ROLE_ARN`에 등록한다. 기존 역할은 현재 신뢰 정책과 관리 위치부터 확인한다.
 
 서비스 tfvars의 `github_web_deploy_role_name`에 위 역할 이름을 지정하면 apply 시 웹 버킷과 CloudFront에 한정된 인라인 정책이 붙는다. 기존 별도 정책은 중복·과다 권한 여부를 검토한다. 서비스 삭제 시 이 정책만 제거되고 역할은 남는다. 빈 입력은 기존 호출 방식과 같다.
 
-서비스 apply 후 현재 웹 배포 대상은 `terraform -chdir=infra/envs/aws-prod output -json web_deploy`로 확인할 수 있다. 여기의 `account_id`, `region`, `bucket`, `distribution_id`가 petclinic-app의 `s3-deploy` Environment 변수 `WEB_DEPLOY_TARGET`과 일치해야 한다. PR plan 역할은 기존 bootstrap 변수 `distribution_id`를 새 ID로 갱신해 bootstrap에 반영한다.
+서비스 apply 후 현재 웹 배포 대상은 `terraform -chdir=infra/envs/aws-prod output -json web_deploy`로 확인할 수 있다. 여기의 `account_id`, `region`, `bucket`, `distribution_id`가 petclinic-app의 `s3-deploy` Environment 변수 `WEB_DEPLOY_TARGET`과 일치해야 한다. 팀원용 plan 역할은 기존 bootstrap 변수 `distribution_id`를 새 ID로 갱신해 bootstrap에 반영한다.
 
-새 고객사에서는 `plan_oidc_subject`를 해당 INFRA 저장소의 정확한 subject로 지정한다. bootstrap이 새 웹 역할도 관리할 때는 `web_deploy_identity = { name = "petclinic-web-deploy", oidc_subject = "해당 저장소 s3-deploy의 정확한 subject" }`를 설정하고 출력 `web_deploy_role_arn`을 사용한다. 기존 PROD에서 외부 관리 역할을 유지할 때는 이 입력을 비워 둔다. 계정에 GitHub OIDC가 이미 있으면 위의 계정 인수 절차로 중복 생성을 방지한다.
+bootstrap이 새 웹 역할도 관리할 때는 `web_deploy_identity = { name = "petclinic-web-deploy", oidc_subject = "해당 저장소 s3-deploy의 정확한 subject" }`를 설정하고 출력 `web_deploy_role_arn`을 사용한다. 기존 PROD에서 외부 관리 역할을 유지할 때는 이 입력을 비워 둔다. 계정에 GitHub OIDC가 이미 있으면 위의 계정 인수 절차로 중복 생성을 방지한다.
 
-Kubernetes 배포 작업의 계정과 권한은 [EKS 배포용 SSM 설정](../../../docs/kubernetes-ssm.md)을 따른다. PR plan 역할은 동일한 환경 경로에서 파라미터 값과 태그를 조회한다. 서비스 tfvars와 bootstrap의 `environment`가 같아야 한다.
+Kubernetes 배포 작업의 계정과 권한은 [EKS 배포용 SSM 설정](../../../docs/kubernetes-ssm.md)을 따른다. 팀원용 plan 역할은 동일한 환경 경로에서 파라미터 값과 태그를 조회한다. 서비스 tfvars와 bootstrap의 `environment`가 같아야 한다.

@@ -49,10 +49,16 @@ variable "distribution_id" {
   }
 }
 
-variable "plan_oidc_subject" {
-  description = "Exact GitHub OIDC subject allowed to use the terraform-plan role."
-  type        = string
-  default     = "repo:bespinglobal-finalproject-kdt5@358798226/petclinic-infra@1464342666:environment:terraform-plan"
+variable "team_plan_user_arns" {
+  description = "이 계정에서 PROD 서비스 state를 읽고 plan을 실행할 팀원의 IAM 사용자 ARN 목록."
+  type        = set(string)
+  nullable    = false
+  validation {
+    condition = length(var.team_plan_user_arns) > 0 && alltrue([
+      for arn in var.team_plan_user_arns : can(regex("^arn:aws:iam::${var.aws_account_id}:user/[A-Za-z0-9+=,.@_/-]+$", arn))
+    ])
+    error_message = "대상 AWS 계정에 존재하는 IAM 사용자의 전체 ARN을 한 개 이상 지정하세요."
+  }
 }
 
 variable "web_deploy_identity" {

@@ -21,14 +21,14 @@ import {
 }
 import {
   to = aws_iam_role.plan
-  id = "petclinic-github-terraform-plan"
+  id = "petclinic-team-terraform-plan"
 }
 import {
   to = aws_iam_role_policy_attachment.view_only
-  id = "petclinic-github-terraform-plan/arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
+  id = "petclinic-team-terraform-plan/arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
 }
 import {
   for_each = toset(keys(local.plan_policies))
   to       = aws_iam_role_policy.plan[each.key]
-  id       = "petclinic-github-terraform-plan:${each.key}"
+  id       = "petclinic-team-terraform-plan:${each.key}"
 }
