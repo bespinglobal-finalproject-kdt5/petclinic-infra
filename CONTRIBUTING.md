@@ -21,7 +21,15 @@ git switch -c feat/aws-network
 
 ## 3. AWS에 접속하지 않고 검사 → push → PR
 
-저장소 루트에서 CI와 같은 Terraform 1.12.2로 검사한다.
+저장소의 `.terraform-version`과 CI는 Terraform 1.12.2를 사용한다. 실행 루트와 버전을 선언한 하위 모듈도 같은 버전을 요구한다. 다른 버전에서는 init·plan이 실행되기 전에 버전 오류가 난다. tfenv를 설치한 팀원은 저장소 루트에서 다음 명령으로 맞춘다.
+
+```bash
+tfenv install
+tfenv use 1.12.2
+terraform version
+```
+
+`Terraform v1.12.2`를 확인한 뒤 아래 검사를 실행한다. provider 버전은 각 루트의 `.terraform.lock.hcl`로 관리한다. 버전 변경은 CLI 설정과 CI를 함께 검토하는 별도 PR로 진행한다.
 
 ```bash
 terraform fmt -recursive infra
