@@ -1,0 +1,6 @@
+# 공식 차트의 기본값을 명시한다. 별도 외부 진입점을 생성하지 않는다.
+server:
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: false

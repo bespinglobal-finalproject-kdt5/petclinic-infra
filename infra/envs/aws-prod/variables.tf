@@ -182,3 +182,9 @@ variable "azure_dr_nat_public_ip" {
     error_message = "Supply the Azure DR NAT IPv4 address."
   }
 }
+
+# helm_release에서 사용할 차트 버전 입력을 선언
+variable "argocd_chart_version" {
+  description = "설치할 Argo CD Helm 차트의 고정 버전"
+  type        = string
+}
