@@ -182,3 +182,9 @@ variable "azure_dr_nat_public_ip" {
     error_message = "Supply the Azure DR NAT IPv4 address."
   }
 }
+
+variable "terraform_audit_object_arns" {
+  description = "CloudTrail에 읽기 기록을 남길 state와 tfvars의 S3 객체 ARN. 환경별 실제 저장 경로를 지정한다."
+  type        = list(string)
+  nullable    = false
+}

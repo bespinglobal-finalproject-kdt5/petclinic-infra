@@ -1,4 +1,4 @@
-# CloudTrail 전용 버킷. 관리 이벤트와 S3 Write만 넣는다.
+# CloudTrail 전용 버킷. 관리 이벤트, S3 쓰기, 지정한 Terraform 파일 읽기를 기록한다.
 # 잠금 모드는 코드에 넣지 않는다. 설명은 Notion에만 둔다.
 
 #################### Account data ####################
@@ -162,6 +162,7 @@ resource "aws_cloudtrail" "management" {
 }
 
 resource "aws_cloudtrail" "s3_write" {
+  # 기존 이름과 관리 주소를 유지해 읽기 기록 추가만으로 트레일을 교체하지 않는다.
   name                          = local.data_trail            # S3 객체 쓰기 감사 트레일.
   s3_bucket_name                = aws_s3_bucket.audit_lock.id # 같은 잠금 버킷.
   s3_key_prefix                 = "cloudtrail-data"           # S3 Write 접두.
@@ -188,6 +189,29 @@ resource "aws_cloudtrail" "s3_write" {
     field_selector {
       field           = "resources.ARN"
       not_starts_with = ["${aws_s3_bucket.audit_lock.arn}/"] # 잠금 버킷에 로그를 넣는 이벤트는 제외한다.
+    }
+  }
+
+  # 쓰기만 기록하면 팀원이 state나 tfvars를 내려받은 사실은 남지 않는다.
+  # 별도 선택자를 추가해 기존 쓰기 기록은 유지하고 지정한 파일의 다운로드만 수집한다.
+  advanced_event_selector {
+    name = "Terraform state and tfvars reads"
+    field_selector {
+      field  = "eventCategory"
+      equals = ["Data"]
+    }
+    field_selector {
+      field  = "resources.type"
+      equals = ["AWS::S3::Object"]
+    }
+    field_selector {
+      field  = "eventName"
+      equals = ["GetObject"]
+    }
+    field_selector {
+      field = "resources.ARN"
+      # 버킷 전체의 읽기를 수집하지 않도록 파일 ARN을 정확히 일치시킨다.
+      equals = var.terraform_audit_object_arns
     }
   }
 

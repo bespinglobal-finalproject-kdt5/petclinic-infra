@@ -11,3 +11,10 @@ static_bucket_name = "petclinic-prod-static"
 web_acl_name = "CreatedByCloudFront-39992858"
 # RDS를 삭제할 때 만들 마지막 백업의 이름이다. 같은 이름의 백업이 이미 있으면 삭제 전에 새 이름을 정한다.
 final_snapshot_identifier = "petclinic-was-db-poc-final"
+
+# backend.tf와 공용 tfvars의 실제 저장 경로에 맞춘다. 다른 환경에서는 그 환경의 파일 ARN으로 바꾼다.
+# 버킷 전체가 아닌 두 파일만 지정해 불필요한 읽기 로그와 비용을 줄인다.
+terraform_audit_object_arns = [
+  "arn:aws:s3:::petclinic-prod-tfstate-seoul/petclinic/aws-prod/terraform.tfstate",
+  "arn:aws:s3:::petclinic-prod-tfstate-seoul/petclinic/aws-prod/config/terraform.tfvars.json",
+]
