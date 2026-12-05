@@ -7,7 +7,12 @@ output "log_analytics_customer_id" {                            # Grafana Log An
   description = "Grafana Log Analytics 데이터 소스에 넣는 고객 ID."
 } # log_analytics_customer_id 끝
 
-output "grafana_azure_monitor_note" { # 지표 DS 는 워크스페이스가 아니라 구독·리소스
-  value       = "Grafana Azure Monitor DS: 구독 + Flexible Server. Log Analytics DS: customer_id. 이 모듈은 Grafana 플러그인 설정을 쓰지 않음."
-  description = "다음 작업. Grafana VM 에 Azure 데이터 소스를 붙일 때 읽는다."
+output "grafana_datasources_yaml" { # cloud-init 이 VM 에 쓸 provisioning 파일
+  value       = local.grafana_datasources_yaml
+  description = "Grafana Azure Monitor DS YAML. 상위가 grafana 모듈에 넘긴다."
+} # grafana_datasources_yaml 끝
+
+output "grafana_azure_monitor_note" { # 한 플러그인이 메트릭과 Logs(KQL) 를 같이 본다
+  value       = "Grafana Azure Monitor DS: MSI + 구독 + logAnalyticsDefaultWorkspace GUID. 패널은 3단계."
+  description = "2단계 안내. 웹에 GUID 를 손박지 않음."
 } # grafana_azure_monitor_note 끝
