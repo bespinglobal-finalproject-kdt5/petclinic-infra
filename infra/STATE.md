@@ -9,6 +9,10 @@ GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검�
 
 개인·브랜치·모듈별 운영 state는 만들지 않는다. State는 DB 백업이 아니며 비밀 값이 들어갈 수 있다. state, 백업, plan은 Git·PR에 올리지 않는다. `.terraform.lock.hcl`은 provider 버전 기록이므로 커밋한다.
 
+### Argo CD 독립 배포 단위 — 승인 전 제안
+
+기존 서비스 Terraform이 Argo CD의 비공개 Kubernetes API 조회에 의존하지 않도록 `envs/argocd`를 별도 실행 루트로 분리한다. 전용 공유 state key `petclinic/argocd/terraform.tfstate`는 위 방침의 예외 제안이며 팀 승인 전에는 운영 backend 초기화·plan·apply를 진행하지 않는다. 기존 AWS·Azure 운영 state는 그대로 유지한다. 실행 환경·담당자·권한과 적용 순서는 [Argo CD 설치 절차](envs/argocd/README.md)를 검토한다.
+
 ## Azure DR backend와 팀 접근
 
 두 실행 루트는 서로의 state를 참조하지 않는다. Azure 스토리지 계정과 컨테이너는 `FINAL`에 Azure DR 워크로드와 별도로 준비하므로 워크로드의 `terraform destroy` 범위에서 제외된다. `FINAL` 리소스 그룹 자체를 삭제하면 저장소도 함께 삭제된다.
