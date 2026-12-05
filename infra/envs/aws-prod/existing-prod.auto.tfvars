@@ -11,6 +11,3 @@ static_bucket_name = "petclinic-prod-static"
 web_acl_name = "CreatedByCloudFront-39992858"
 # RDS를 삭제할 때 만들 마지막 백업의 이름이다. 같은 이름의 백업이 이미 있으면 삭제 전에 새 이름을 정한다.
 final_snapshot_identifier = "petclinic-was-db-poc-final"
-
-# 재실행·재구축 때 같은 차트 버전을 사용한다.
-argocd_chart_version = "10.20.4"

@@ -6,7 +6,7 @@ resource "helm_release" "argocd" {
   repository = "https://argoproj.github.io/argo-helm"
   chart      = "argo-cd"
 
-  # existing-prod.auto.tfvars에 작성한 차트 버전 사용
+  # 전용 루트에서 고정한 차트 버전 사용
   version = var.argocd_chart_version
 
   # 설치할 namespace가 없으면 함께 생성
@@ -18,7 +18,4 @@ resource "helm_release" "argocd" {
 
   # 릴리스 리소스가 준비될 때까지 대기
   wait = true
-
-  # EKS 모듈의 리소스가 준비된 뒤 설치
-  depends_on = [module.eks]
 }
