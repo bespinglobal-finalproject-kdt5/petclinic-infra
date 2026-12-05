@@ -21,7 +21,15 @@ write_files:
     encoding: b64
     permissions: "0600"
     content: ${env_b64}
+  - path: /opt/observability/docker-compose.azure.yml
+    encoding: b64
+    permissions: "0644"
+    content: ${compose_azure_b64}
+  - path: /opt/observability/provisioning/datasources/azure.yaml
+    encoding: b64
+    permissions: "0644"
+    content: ${datasources_b64}
 runcmd:
   - systemctl enable --now docker
   - usermod -aG docker ${admin_username}
-  - cd /opt/observability && docker compose --env-file .env up -d
+  - cd /opt/observability && docker compose -f docker-compose.yml -f docker-compose.azure.yml --env-file .env up -d

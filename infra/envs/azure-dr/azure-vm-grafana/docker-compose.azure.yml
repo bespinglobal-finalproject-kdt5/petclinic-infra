@@ -1,0 +1,11 @@
+# 공유 docker-compose.yml 은 AWS EC2 와 같이 쓴다. Azure DS 마운트만 여기서 덮어쓴다.
+# volumes 목록은 병합이 아니라 교체라 grafana_data 도 다시 적는다.
+services:
+  grafana:
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}
+      - GF_AZURE_MANAGED_IDENTITY_ENABLED=true
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./provisioning/datasources:/etc/grafana/provisioning/datasources:ro
