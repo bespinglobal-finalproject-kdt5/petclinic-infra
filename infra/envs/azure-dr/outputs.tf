@@ -35,3 +35,8 @@ output "grafana_ssh" {
 output "grafana_url" {
   value = module.grafana_vm.url
 }
+
+output "pg_log_analytics_customer_id" {
+  description = "Grafana Log Analytics DS 에 넣는 작업 영역 GUID"
+  value       = module.azure_db_logs.log_analytics_customer_id
+}

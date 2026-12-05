@@ -2,7 +2,7 @@
 # Korea Central. 그림 라벨 "Azure · Korea Central (서울)".
 
 terraform {
-  required_version = ">= 1.10, < 2.0"
+  required_version = "= 1.12.2"
 
   required_providers {
     azurerm = {
