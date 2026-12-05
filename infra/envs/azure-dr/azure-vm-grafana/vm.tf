@@ -82,6 +82,10 @@ resource "azurerm_linux_virtual_machine" "this" { # Grafana를 올릴 Ubuntu VM
 
   custom_data = base64encode(local.cloudinit) # cloud-init(user_data). 바꾸면 VM 교체(ForceNew)
 
+  identity {
+    type = "SystemAssigned" # Grafana 컨테이너가 IMDS 로 Azure Monitor·LAW 를 읽음. 앱 등록 비밀 없음
+  }
+
   disable_password_authentication = true # 비밀번호 로그인 끔. 키만
 
   admin_ssh_key {

@@ -1,0 +1,14 @@
+# Grafana 2단계. Connections 에 GUID 를 손으로 넣지 않는다.
+# apply 가 만든 작업 영역 GUID · 구독을 jsonData 에 굽는다. destroy 후 apply 면 YAML 이 새 GUID 로 다시 구워진다.
+apiVersion: 1
+datasources:
+  - name: Azure Monitor
+    type: grafana-azure-monitor-datasource
+    access: proxy
+    jsonData:
+      azureAuthType: msi
+      cloudName: azuremonitor
+      tenantId: ${tenant_id}
+      subscriptionId: ${subscription_id}
+      # Explore Logs 에서 기본으로 고를 창고 GUID. 포털 작업 영역 ID 와 같다.
+      logAnalyticsDefaultWorkspace: ${workspace_id}

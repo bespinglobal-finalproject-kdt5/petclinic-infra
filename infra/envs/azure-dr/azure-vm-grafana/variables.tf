@@ -34,3 +34,18 @@ variable "grafana_admin_password" {
   default     = "petclinic" # 연습용. 상위 모듈에서 덮어쓸 수 있음. state·custom_data에 들어감
   description = "Grafana admin 비밀번호. Compose .env 로 전달."
 }
+
+variable "resource_group_id" { # RG Azure ID. 이름과 다름
+  type        = string
+  description = "Monitoring Reader 를 Grafana MSI 에 붙일 RG 범위."
+}
+
+variable "log_analytics_workspace_id" { # LAW 리소스 ID. GUID 아님
+  type        = string
+  description = "Log Analytics Reader 범위. auzre-db-logs 출력."
+}
+
+variable "grafana_datasources_yaml" { # auzre-db-logs 가 apply GUID 로 구운 파일
+  type        = string
+  description = "Grafana provisioning datasources YAML."
+}
