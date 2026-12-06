@@ -18,13 +18,4 @@ resource "helm_release" "argocd" {
 
   # 릴리스 리소스가 준비될 때까지 대기
   wait = true
-
-  # 설치 변경 없이 import하기 위한 임시 설정
-  lifecycle {
-    ignore_changes = [
-      create_namespace,
-      repository,
-      values,
-    ]
-  }
 }
