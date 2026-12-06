@@ -29,6 +29,14 @@ write_files:
     encoding: b64
     permissions: "0644"
     content: ${datasources_b64}
+  - path: /opt/observability/provisioning/dashboards/azure.yaml
+    encoding: b64
+    permissions: "0644"
+    content: ${dashboards_provider_b64}
+  - path: /opt/observability/dashboards/pg-azure.json
+    encoding: b64
+    permissions: "0644"
+    content: ${dashboard_pg_b64}
 runcmd:
   - systemctl enable --now docker
   - usermod -aG docker ${admin_username}

@@ -13,6 +13,16 @@ output "grafana_datasources_yaml" { # cloud-init 이 VM 에 쓸 provisioning 파
 } # grafana_datasources_yaml 끝
 
 output "grafana_azure_monitor_note" { # 한 플러그인이 메트릭과 Logs(KQL) 를 같이 본다
-  value       = "Grafana Azure Monitor DS: MSI + 구독 + logAnalyticsDefaultWorkspace GUID. 패널은 3단계."
-  description = "2단계 안내. 웹에 GUID 를 손박지 않음."
+  value       = "Grafana Azure Monitor DS uid azure-monitor-pg. 대시보드 JSON 은 git 에 두고 provisioning 한다."
+  description = "DS 이름 Azure Monitor 과 대시보드 uid 를 맞춘다."
 } # grafana_azure_monitor_note 끝
+
+output "grafana_dashboards_provider_yaml" {
+  value       = file("${path.module}/grafana_dashboards.yaml")
+  description = "Grafana file provider YAML. 상위가 cloud-init 에 넣는다."
+}
+
+output "grafana_dashboard_pg_json" {
+  value       = local.grafana_dashboard_pg_json
+  description = "cpu_percent · ERROR · duration 패널. apply 가 구독·서버·LAW ID 를 넣는다."
+}

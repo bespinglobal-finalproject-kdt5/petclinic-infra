@@ -1,0 +1,13 @@
+# Grafana 3단계. provisioning/dashboards 의 provider YAML.
+# JSON 파일은 이 YAML 과 같은 디렉터리에 두지 않는다. Grafana 가 YAML 을 대시보드로 읽는다.
+apiVersion: 1
+providers:
+  - name: azure-pg
+    orgId: 1
+    folder: Azure DR
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards-azure
