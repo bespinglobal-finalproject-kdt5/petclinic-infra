@@ -65,9 +65,10 @@
           "refId": "A",
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "PGSQLServerLogs\n| where TimeGenerated > ago(6h)\n| where Message contains \"ERROR\" or Message contains \"FATAL\" or Message contains \"deadlock\"\n| order by TimeGenerated desc\n| take 50",
+            "query": "PGSQLServerLogs\n| where $__timeFilter(TimeGenerated)\n| where ErrorLevel in~ (\"ERROR\", \"FATAL\") or Message contains \"deadlock\"\n| order by TimeGenerated desc\n| take 50",
             "resultFormat": "logs",
-            "resources": ["${workspace_resource_id}"]
+            "resources": ["${workspace_resource_id}"],
+            "dashboardTime": true
           }
         }
       ]
@@ -90,9 +91,10 @@
           "refId": "A",
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "PGSQLServerLogs\n| where TimeGenerated > ago(6h)\n| where Message contains \"duration\"\n| order by TimeGenerated desc\n| take 50",
+            "query": "PGSQLServerLogs\n| where $__timeFilter(TimeGenerated)\n| where Message contains \"duration\"\n| order by TimeGenerated desc\n| take 50",
             "resultFormat": "logs",
-            "resources": ["${workspace_resource_id}"]
+            "resources": ["${workspace_resource_id}"],
+            "dashboardTime": true
           }
         }
       ]
