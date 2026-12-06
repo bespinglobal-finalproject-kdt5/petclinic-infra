@@ -31,7 +31,7 @@ jobs:
         shell: bash
         # 실제 State backend에 접근하지 않는 검증
         run: |
-          for dir in infra/bootstrap/aws infra/envs/aws-prod infra/envs/azure-dr; do
+          for dir in infra/bootstrap/aws infra/envs/aws-prod infra/envs/azure-dr infra/envs/argocd; do
             terraform -chdir="$dir" init -backend=false -input=false -lockfile=readonly
             terraform -chdir="$dir" validate
           done
@@ -50,6 +50,7 @@ jobs:
         run: |
           tflint --chdir=infra/envs/aws-prod --config="$GITHUB_WORKSPACE/.tflint.hcl"
           tflint --chdir=infra/envs/azure-dr --config="$GITHUB_WORKSPACE/.tflint.hcl"
+          tflint --chdir=infra/envs/argocd --config="$GITHUB_WORKSPACE/.tflint.hcl"
 
       - name: Run Checkov security scan
         uses: bridgecrewio/checkov-action@v12
