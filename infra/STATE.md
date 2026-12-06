@@ -9,9 +9,9 @@ GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검�
 
 개인·브랜치·모듈별 운영 state는 만들지 않는다. State는 DB 백업이 아니며 비밀 값이 들어갈 수 있다. state, 백업, plan은 Git·PR에 올리지 않는다. `.terraform.lock.hcl`은 provider 버전 기록이므로 커밋한다.
 
-### Argo CD 독립 배포 단위 — 승인 전 제안
+### Argo CD 하위 모듈 — 기존 서비스 state 사용
 
-기존 서비스 Terraform이 Argo CD의 비공개 Kubernetes API 조회에 의존하지 않도록 `envs/argocd`를 별도 실행 루트로 분리한다. 전용 공유 state key `petclinic/argocd/terraform.tfstate`는 위 방침의 예외 제안이며 팀 승인 전에는 운영 backend 초기화·plan·apply를 진행하지 않는다. 기존 AWS·Azure 운영 state는 그대로 유지한다. 실행 환경·담당자·권한과 적용 순서는 [Argo CD 설치 절차](envs/argocd/README.md)를 검토한다.
+`envs/aws-prod`가 `envs/argocd`를 로컬 하위 모듈로 호출한다. Argo CD도 기존 AWS 서비스 state의 `module.argocd.helm_release.argocd` 주소에서 관리하며, 별도 backend나 state를 만들지 않는다. 실행은 반드시 aws-prod에서 한다. 설치 후 전체 서비스 plan에도 private EKS API 조회가 필요하므로 적용 전 기존 담당자와 실행 환경 변경을 합의해야 한다. 과거 독립 루트의 계획·backend 파일은 재사용하지 않는다. 이미 별도 state에 설치한 릴리스가 있다면 자동으로 합쳐지지 않으므로 중단하고 소유권 이전을 검토한다. 실행 환경·권한·적용 순서는 [Argo CD 설치 절차](envs/argocd/README.md)를 따른다.
 
 ## Azure DR backend와 팀 접근
 
