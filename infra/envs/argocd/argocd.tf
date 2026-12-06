@@ -6,7 +6,7 @@ resource "helm_release" "argocd" {
   repository = "https://argoproj.github.io/argo-helm"
   chart      = "argo-cd"
 
-  # 전용 루트에서 고정한 차트 버전 사용
+  # 기존 설치와 같은 차트 버전 사용
   version = var.argocd_chart_version
 
   # 설치할 namespace가 없으면 함께 생성

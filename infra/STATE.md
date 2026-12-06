@@ -5,13 +5,14 @@ GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검�
 | 작업 폴더 | 공유 state |
 |---|---|
 | `envs/aws-prod/` | 서울 `ap-northeast-2` · `s3://petclinic-prod-tfstate-seoul/petclinic/aws-prod/terraform.tfstate` (S3 버전 관리·네이티브 잠금) |
+| `envs/argocd/` | 서울 `ap-northeast-2` · `s3://petclinic-prod-tfstate-seoul/petclinic/argocd/terraform.tfstate` (별도 운영 루트, 기존 릴리스 기록 이전 필요) |
 | `envs/azure-dr/` | Korea Central · 스토리지 계정 `stpetclinicdrtfstate` · 컨테이너 `tfstate` · Blob `petclinic/azure-dr/terraform.tfstate` (버전 관리·Blob lease 잠금) |
 
-개인·브랜치·모듈별 운영 state는 만들지 않는다. State는 DB 백업이 아니며 비밀 값이 들어갈 수 있다. state, 백업, plan은 Git·PR에 올리지 않는다. `.terraform.lock.hcl`은 provider 버전 기록이므로 커밋한다.
+개인·브랜치·모듈별로 임의의 운영 state를 만들지 않는다. Argo CD는 private EKS 접속이 필요한 별도 운영 실행 단위로 위 전용 key를 사용한다. State는 DB 백업이 아니며 비밀 값이 들어갈 수 있다. state, 백업, plan은 Git·PR에 올리지 않는다. `.terraform.lock.hcl`은 provider 버전 기록이므로 커밋한다.
 
-### Argo CD 하위 모듈 — 기존 서비스 state 사용
+### Argo CD 독립 실행 루트 — 설치 보존 이전 준비
 
-`envs/aws-prod`가 `envs/argocd`를 로컬 하위 모듈로 호출한다. Argo CD도 기존 AWS 서비스 state의 `module.argocd.helm_release.argocd` 주소에서 관리하며, 별도 backend나 state를 만들지 않는다. 실행은 반드시 aws-prod에서 한다. 설치 후 전체 서비스 plan에도 private EKS API 조회가 필요하므로 적용 전 기존 담당자와 실행 환경 변경을 합의해야 한다. 과거 독립 루트의 계획·backend 파일은 재사용하지 않는다. 이미 별도 state에 설치한 릴리스가 있다면 자동으로 합쳐지지 않으므로 중단하고 소유권 이전을 검토한다. 실행 환경·권한·적용 순서는 [Argo CD 설치 절차](envs/argocd/README.md)를 따른다.
+`envs/argocd`는 기존 EKS를 조회하는 독립 실행 루트다. 기존 설치는 지우지 않고 `module.argocd.helm_release.argocd`를 소스 state에서 관리 해제한 뒤 전용 state의 `helm_release.argocd`로 import한다. 소스의 `removed`는 `destroy = false`다. 코드 수정만으로 이전이 완료되지는 않는다. 두 루트의 writer를 중단하고 백업·대상 state 존재 여부·양쪽 계획을 검토하기 전에는 적용하지 않는다. 기존 서비스 backend와 VPC·EKS·RDS 등 정의는 유지한다. 새 루트는 private EKS에 접근 가능한 환경에서 실행한다. [이전 절차와 중단 조건](envs/argocd/README.md)을 따른다.
 
 ## Azure DR backend와 팀 접근
 
