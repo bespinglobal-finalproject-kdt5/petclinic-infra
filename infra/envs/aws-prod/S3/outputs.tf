@@ -13,6 +13,13 @@ output "access_log_bucket_id" {
   value       = aws_s3_bucket.access.id
 }
 
+# CloudFront 모듈이 액세스 로그 버킷 ARN을 참조할 수 있도록 출력 추가 (배달 버킷 정책 적용 이후 생성 보장)
+output "access_log_bucket_arn" {
+  description = "ARN of the S3 bucket for CloudFront and ALB access logs."
+  value       = aws_s3_bucket.access.arn
+  depends_on  = [aws_s3_bucket_policy.access]
+}
+
 output "cw_archive_bucket_id" {
   description = "S3 bucket that stores exported EKS control-plane and RDS CloudWatch logs. Grafana does not read this bucket."
   value       = aws_s3_bucket.archive.id

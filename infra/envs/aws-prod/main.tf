@@ -65,6 +65,8 @@ module "cloudfront" {
   serve_static_from_s3 = var.serve_static_from_s3
   # [추가] Step 1 업로드 완료 후 true로 전환
   serve_spa_from_s3 = var.serve_spa_from_s3
+  # [추가] CloudFront Standard Logs v2 적재용 서울 액세스 로그 버킷 ARN 전달
+  access_log_bucket_arn = module.audit.access_log_bucket_arn
 }
 
 module "audit" {

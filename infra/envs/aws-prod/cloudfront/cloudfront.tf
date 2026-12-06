@@ -117,3 +117,22 @@ resource "aws_cloudfront_distribution" "edge" {
     minimum_protocol_version = "TLSv1.2_2021"
   }
 }
+
+# [추가] CloudFront 추가 지표(Additional Metrics) 활성화
+# - 기본 무료 지표(Requests, 4xxErrorRate, 5xxErrorRate 등)에는 엣지 캐시 적중률과 오리진 지연이 포함되지 않는다.
+# - 이 리소스를 켜면 us-east-1 CloudWatch(AWS/CloudFront)에 CacheHitRate(엣지 적중률), OriginLatency 등이 실시간 집계된다.
+# - 운영 관제 목적: CacheHitRate 하락 + 4xx 급증 동시 발생 시 S3 정적 파일 누락/OAC 오류를 조기 감지하고,
+#   정상 배포 후 캐시 무효화(적중률만 일시 하락) 구간과 구분한다.
+# - 주의: Grafana CloudWatch DataSource에서 반드시 리전을 us-east-1로 지정해야 조회된다.
+# - 과금: 웹사이트 트래픽(접속 수)과 무관하게 CloudWatch 추가 메트릭 월 정액(최대 8개 × $0.30/월 ≈ 최대 $2.40/월)이 부과되며,
+#   Grafana가 CloudWatch API(GetMetricData)로 메트릭을 조회할 때 별도로 CloudWatch API 조회 요금(1,000 메트릭 요청당 $0.01)이 적용된다.
+resource "aws_cloudfront_monitoring_subscription" "edge" {
+  distribution_id = aws_cloudfront_distribution.edge.id
+
+  monitoring_subscription {
+    realtime_metrics_subscription_config {
+      # Enabled 설정 시 1분 단위 추가 메트릭(CacheHitRate, OriginLatency 등)을 CloudWatch(us-east-1)로 발행
+      realtime_metrics_subscription_status = "Enabled"
+    }
+  }
+}
