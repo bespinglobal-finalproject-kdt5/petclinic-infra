@@ -13,11 +13,6 @@ terraform {
       source  = "hashicorp/archive"
       version = "~> 2.0"
     }
-    # 기존 state의 Argo CD 관리 해제가 끝날 때까지 의존성을 유지한다.
-    helm = {
-      source  = "hashicorp/helm"
-      version = "~> 3.0"
-    }
   }
 }
 
