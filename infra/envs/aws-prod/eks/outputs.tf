@@ -17,3 +17,13 @@ output "lbc_role_arn" {
 output "ca_role_arn" {
   value = aws_iam_role.controller["ca"].arn
 }
+
+output "cluster_endpoint" {
+  description = "운영 루트의 Helm provider가 접속할 EKS API 주소"
+  value       = aws_eks_cluster.this.endpoint
+}
+
+output "cluster_certificate_authority_data" {
+  description = "운영 루트의 Helm provider가 검증할 EKS API CA 데이터"
+  value       = aws_eks_cluster.this.certificate_authority[0].data
+}

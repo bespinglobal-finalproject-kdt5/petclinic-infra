@@ -1,6 +1,0 @@
-# 팀 승인 후 backend.hcl로 복사한다. aws-prod의 backend 파일은 복사하지 않는다.
-bucket       = "petclinic-prod-tfstate-seoul"
-region       = "ap-northeast-2"
-key          = "petclinic/argocd/terraform.tfstate"
-encrypt      = true
-use_lockfile = true
