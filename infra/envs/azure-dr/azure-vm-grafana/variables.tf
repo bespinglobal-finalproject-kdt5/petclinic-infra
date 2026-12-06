@@ -49,3 +49,13 @@ variable "grafana_datasources_yaml" { # auzre-db-logs 가 apply GUID 로 구운 
   type        = string
   description = "Grafana provisioning datasources YAML."
 }
+
+variable "grafana_dashboards_provider_yaml" {
+  type        = string
+  description = "Grafana dashboard provider YAML. options.path 는 Compose 마운트와 같아야 한다."
+}
+
+variable "grafana_dashboard_pg_json" {
+  type        = string
+  description = "Azure DR PostgreSQL 대시보드 JSON. custom_data 에 들어가 VM 이 교체될 수 있다."
+}

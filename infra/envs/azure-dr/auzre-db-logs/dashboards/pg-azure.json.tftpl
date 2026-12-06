@@ -1,0 +1,103 @@
+{
+  "uid": "petclinic-azure-pg",
+  "title": "Azure DR PostgreSQL",
+  "id": null,
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "tags": ["azure", "postgres", "petclinic"],
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": { "list": [] },
+  "annotations": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "cpu_percent",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-azure-monitor-datasource", "uid": "azure-monitor-pg" },
+      "fieldConfig": {
+        "defaults": { "unit": "percent", "min": 0, "max": 100 },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true } },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "Azure Monitor",
+          "subscription": "${subscription_id}",
+          "azureMonitor": {
+            "aggregation": "Average",
+            "alias": "cpu_percent",
+            "dimensionFilters": [],
+            "metricName": "cpu_percent",
+            "metricNamespace": "microsoft.dbforpostgresql/flexibleservers",
+            "region": "koreacentral",
+            "resources": [
+              {
+                "metricNamespace": "microsoft.dbforpostgresql/flexibleservers",
+                "resourceGroup": "${resource_group_name}",
+                "resourceName": "${postgres_server_name}",
+                "subscription": "${subscription_id}"
+              }
+            ],
+            "timeGrain": "auto"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "ERROR · FATAL · deadlock",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+      "datasource": { "type": "grafana-azure-monitor-datasource", "uid": "azure-monitor-pg" },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "PGSQLServerLogs\n| where $__timeFilter(TimeGenerated)\n| where ErrorLevel in~ (\"ERROR\", \"FATAL\") or Message contains \"deadlock\"\n| order by TimeGenerated desc\n| take 50",
+            "resultFormat": "logs",
+            "resources": ["${workspace_resource_id}"],
+            "dashboardTime": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "logs",
+      "title": "1초 이상 duration",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "datasource": { "type": "grafana-azure-monitor-datasource", "uid": "azure-monitor-pg" },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "PGSQLServerLogs\n| where $__timeFilter(TimeGenerated)\n| where Message contains \"duration\"\n| order by TimeGenerated desc\n| take 50",
+            "resultFormat": "logs",
+            "resources": ["${workspace_resource_id}"],
+            "dashboardTime": true
+          }
+        }
+      ]
+    }
+  ]
+}

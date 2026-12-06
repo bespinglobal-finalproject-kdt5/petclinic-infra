@@ -5,12 +5,14 @@ locals {
   compose_dir = "${path.module}/../../../observability-ec2/docker"
 
   cloudinit = templatefile("${path.module}/cloud-init.yaml", {
-    admin_username    = var.admin_username
-    compose_b64       = base64encode(file("${local.compose_dir}/docker-compose.yml"))
-    compose_azure_b64 = base64encode(file("${path.module}/docker-compose.azure.yml")) # Azure DS 마운트 덮어쓰기
-    prometheus_b64    = base64encode(file("${local.compose_dir}/prometheus.yml"))
-    loki_b64          = base64encode(file("${local.compose_dir}/loki-config.yaml"))
-    datasources_b64   = base64encode(var.grafana_datasources_yaml) # auzre-db-logs 가 구운 YAML
-    env_b64           = base64encode("GF_SECURITY_ADMIN_PASSWORD=${var.grafana_admin_password}\n")
+    admin_username          = var.admin_username
+    compose_b64             = base64encode(file("${local.compose_dir}/docker-compose.yml"))
+    compose_azure_b64       = base64encode(file("${path.module}/docker-compose.azure.yml")) # Azure DS 마운트 덮어쓰기
+    prometheus_b64          = base64encode(file("${local.compose_dir}/prometheus.yml"))
+    loki_b64                = base64encode(file("${local.compose_dir}/loki-config.yaml"))
+    datasources_b64         = base64encode(var.grafana_datasources_yaml) # auzre-db-logs 가 구운 YAML
+    dashboards_provider_b64 = base64encode(var.grafana_dashboards_provider_yaml)
+    dashboard_pg_b64        = base64encode(var.grafana_dashboard_pg_json)
+    env_b64                 = base64encode("GF_SECURITY_ADMIN_PASSWORD=${var.grafana_admin_password}\n")
   })
 }
