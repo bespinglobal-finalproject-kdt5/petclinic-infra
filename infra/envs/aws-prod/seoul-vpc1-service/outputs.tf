@@ -47,3 +47,8 @@ output "db_connection" {
     name = aws_db_instance.petclinic.db_name
   }
 }
+
+output "db_master_secret_arn" {
+  description = "RDS 관리형 마스터 Secret ARN. 비밀번호 원문은 출력하지 않는다."
+  value       = aws_db_instance.petclinic.master_user_secret[0].secret_arn
+}

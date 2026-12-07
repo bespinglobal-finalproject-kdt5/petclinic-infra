@@ -58,13 +58,6 @@ variable "eks_alb_arn" {
   default     = null
 }
 
-# 부모와 하위 모듈의 variables.tf에 각각 선언
-variable "db_master_password" {
-  type      = string
-  sensitive = true
-  default   = "123456789"
-}
-
 # 기존 서버의 주소를 유지해야 하면 명시한다. 새 서버에서 null을 넘기면 AWS가 서브넷에서 빈 주소를 고른다.
 variable "grafana_private_ip" {
   description = "Primary private IPv4 address for Grafana in the management subnet."
