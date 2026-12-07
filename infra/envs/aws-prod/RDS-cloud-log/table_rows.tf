@@ -1,5 +1,5 @@
 # 12월 7일 수동 표 8행. 메트릭은 AWS가 이미 쌓는다. 여기서는 Grafana가 읽을 이름만 고정한다.
-# 대시보드 JSON은 Explore에서 값이 나온 뒤에 넣는다. WAF 차단 로그 스위치는 아직 켜지 않는다.
+# 대시보드 JSON은 Explore에서 값이 나온 뒤에 넣는다. WAF 원문은 S3만(Grafana 아님).
 locals {
   grafana_cloudwatch_rows = {
     # 1행. Grafana가 CloudWatch를 읽게 하는 DS. 키는 YAML에 없고 EC2 IAM을 쓴다.
@@ -33,8 +33,8 @@ locals {
       region    = "us-east-1"
       statistic = "Sum"
     }
-    # 6행. 지금은 waf.tf 규칙이 Count라 실제 차단이 없다. BlockedRequests는 0일 수 있다.
-    # 탐지 수는 CountedRequests. Block으로 바꾼 뒤에 BlockedRequests를 본다. 차단 로그 그룹은 아직 안 만든다.
+    # 6행. 메트릭은 CountedRequests. 원문 로그는 cloudfront/waf-logging.tf → 서울 S3 waf/. Grafana는 안 읽는다.
+    # 지금은 waf.tf 규칙이 Count라 BLOCK만 남기면 파일이 없다. Firehose 필터는 COUNT와 BLOCK을 남긴다.
     waf_counted_requests = {
       namespace = "AWS/WAFV2"
       metric    = "CountedRequests"
