@@ -37,11 +37,6 @@ output "grafana_datasources_yaml" {
   value       = file("${path.module}/grafana_datasources.yaml")
 }
 
-output "grafana_dashboard_overview_json" {
-  description = "서울 Grafana 재생성 때 user-data가 까는 PetClinic Overview JSON. UI 저장본은 인스턴스 삭제와 함께 사라진다."
-  value       = file("${path.module}/petclinic-overview.json")
-}
-
 output "grafana_cloudwatch_rows" {
   description = "12월 7일 표 8행. Explore에서 이 이름·리전으로 확인한다."
   value       = local.grafana_cloudwatch_rows
