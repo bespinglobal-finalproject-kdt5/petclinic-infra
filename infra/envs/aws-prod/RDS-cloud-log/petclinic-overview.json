@@ -1,0 +1,1112 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "liveNow": false,
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": ["petclinic", "overview"],
+  "timezone": "Asia/Seoul",
+  "title": "PetClinic Overview",
+  "uid": "petclinic-overview",
+  "version": 1,
+  "time": { "from": "now-1h", "to": "now" },
+  "timepicker": {},
+  "templating": {
+    "list": [
+      {
+        "name": "distribution_id",
+        "label": "CloudFront",
+        "type": "query",
+        "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "sort": 0,
+        "regex": "",
+        "hide": 0,
+        "current": {},
+        "options": [],
+        "query": {
+          "queryType": "dimensionValues",
+          "region": "us-east-1",
+          "namespace": "AWS/CloudFront",
+          "metricName": "5xxErrorRate",
+          "dimensionKey": "DistributionId",
+          "refId": "A"
+        }
+      },
+      {
+        "name": "web_acl",
+        "label": "WAF WebACL",
+        "type": "query",
+        "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "sort": 0,
+        "regex": "",
+        "hide": 0,
+        "current": {},
+        "options": [],
+        "query": {
+          "queryType": "dimensionValues",
+          "region": "us-east-1",
+          "namespace": "AWS/WAFV2",
+          "metricName": "AllowedRequests",
+          "dimensionKey": "WebACL",
+          "refId": "A"
+        }
+      },
+      {
+        "name": "alb",
+        "label": "ALB",
+        "type": "query",
+        "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "sort": 0,
+        "regex": "",
+        "hide": 0,
+        "current": {},
+        "options": [],
+        "query": {
+          "queryType": "dimensionValues",
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApplicationELB",
+          "metricName": "TargetResponseTime",
+          "dimensionKey": "LoadBalancer",
+          "refId": "A"
+        }
+      },
+      {
+        "name": "db",
+        "type": "constant",
+        "query": "petclinic-db",
+        "current": { "text": "petclinic-db", "value": "petclinic-db" },
+        "hide": 2,
+        "options": [{ "text": "petclinic-db", "value": "petclinic-db", "selected": true }]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": { "h": 3, "w": 24, "x": 0, "y": 0 },
+      "options": {
+        "mode": "markdown",
+        "content": "### PetClinic 운영 요약\n쿼리는 12월 7일 코드 표에서 Grafana가 읽는 항목만 쓴다. CloudFront·WAF 원문 로그는 S3 창고라 이 화면에 없다.\n이름 고정: CloudFront `CacheHitRate`·`5xxErrorRate`, WAF `AllowedRequests`·`CountedRequests`, ALB Target 5xx·`TargetResponseTime`, RDS 8개.\n발행만 되고 이름은 아직 없는 것: `OriginLatency`, WAF `BlockedRequests`. 로그는 `/aws/rds/instance/petclinic-db/postgresql` 과 `/aws/eks/petclinic-prod-eks/cluster` 뿐이다."
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "CloudFront 5xx %",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 3 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/CloudFront",
+          "metricName": "5xxErrorRate",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DistributionId": "$distribution_id" },
+          "label": "5xx"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "ALB Target 5xx (최근 1분)",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 3 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApplicationELB",
+          "metricName": "HTTPCode_Target_5XX_Count",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "LoadBalancer": "$alb" },
+          "label": "Target 5xx"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "ALB 타깃 응답시간",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 3 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApplicationELB",
+          "metricName": "TargetResponseTime",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "LoadBalancer": "$alb" },
+          "label": "latency"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.5 },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "gauge",
+      "title": "RDS CPU",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 3 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "CPUUtilization",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "CPU"
+        }
+      ],
+      "options": {
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "minVizHeight": 75,
+        "minVizWidth": 75,
+        "sizing": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 60 },
+              { "color": "red", "value": 80 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "CloudFront 캐시 적중률",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 7 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/CloudFront",
+          "metricName": "CacheHitRate",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DistributionId": "$distribution_id" },
+          "label": "hit"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 50 },
+              { "color": "green", "value": 80 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "WAF CountedRequests (최근 1분)",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 7 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/WAFV2",
+          "metricName": "CountedRequests",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL", "Region": "CloudFront" },
+          "label": "counted"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "RDS 커넥션",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 7 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "DatabaseConnections",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "connections"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 120 },
+              { "color": "red", "value": 180 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "RDS CPU 크레딧",
+      "description": "db.t4g.small. 잔량이 낮으면 CPU가 제한됩니다.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 7 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "CPUCreditBalance",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "credits"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 50 },
+              { "color": "green", "value": 100 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "앞단 · CloudFront / WAF / ALB",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 11 },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "CloudFront 5xx %",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 12 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/CloudFront",
+          "metricName": "5xxErrorRate",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DistributionId": "$distribution_id" },
+          "label": "5xx %"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "CloudFront OriginLatency",
+      "description": "추가 지표 구독이 발행한다. table_rows에는 통계가 없어 이 패널만 Average로 둔다.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 12 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/CloudFront",
+          "metricName": "OriginLatency",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DistributionId": "$distribution_id" },
+          "label": "origin"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "ALB 타깃 응답시간",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 12 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApplicationELB",
+          "metricName": "TargetResponseTime",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "LoadBalancer": "$alb" },
+          "label": "avg"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "ALB Target 5xx",
+      "description": "코드가 이름을 고정한 ALB 메트릭은 Target 5xx와 응답시간뿐이다.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/ApplicationELB",
+          "metricName": "HTTPCode_Target_5XX_Count",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "LoadBalancer": "$alb" },
+          "label": "Target 5xx"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "WAF Allowed / Counted / Blocked",
+      "description": "Rule=ALL. Allowed·Counted는 이름을 고정했다. BlockedRequests는 발행만 되고, 규칙이 Count라 건수가 비어 있기 쉽다. 통계는 같은 계열이라 Sum으로 둔다.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/WAFV2",
+          "metricName": "AllowedRequests",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL", "Region": "CloudFront" },
+          "label": "Allowed"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/WAFV2",
+          "metricName": "CountedRequests",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL", "Region": "CloudFront" },
+          "label": "Counted"
+        },
+        {
+          "refId": "C",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/WAFV2",
+          "metricName": "BlockedRequests",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL", "Region": "CloudFront" },
+          "label": "Blocked"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "type": "row",
+      "title": "DB · RDS PostgreSQL petclinic-db",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 28 },
+      "panels": []
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "RDS CPU %",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 29 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "CPUUtilization",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "CPU %"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 80 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "RDS 커넥션",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 29 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "DatabaseConnections",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "connections"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 180 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "RDS Read / Write IOPS",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 29 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "ReadIOPS",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "Read"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "WriteIOPS",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "Write"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "iops",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 5,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "RDS 여유 스토리지",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 37 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "FreeStorageSpace",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "free"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 4294967296 },
+              { "color": "green", "value": 8589934592 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "RDS 여유 메모리",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 37 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "FreeableMemory",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "free"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "복제 슬롯 지연",
+      "description": "OldestReplicationSlotLag. Azure 논리 복제 슬롯이 밀릴 때 커진다.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 37 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "OldestReplicationSlotLag",
+          "statistic": "Maximum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "DBInstanceIdentifier": "$db" },
+          "label": "lag"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 23,
+      "type": "row",
+      "title": "원인 · Grafana가 읽는 로그 그룹",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 44 },
+      "panels": []
+    },
+    {
+      "id": 24,
+      "type": "table",
+      "title": "RDS PostgreSQL ERROR / FATAL / duration",
+      "description": "S3로 나가는 필터와 같다. 그룹은 /aws/rds/instance/petclinic-db/postgresql.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 45 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Logs",
+          "region": "ap-northeast-2",
+          "logGroupNames": ["/aws/rds/instance/petclinic-db/postgresql"],
+          "expression": "fields @timestamp, @message | filter @message like /ERROR:|FATAL:|duration:/ | sort @timestamp desc | limit 50"
+        }
+      ],
+      "options": { "showHeader": true, "cellHeight": "sm", "footer": { "show": false } },
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true } }, "overrides": [] }
+    },
+    {
+      "id": 25,
+      "type": "table",
+      "title": "RDS pgaudit",
+      "description": "같은 postgresql 그룹의 AUDIT 줄. pgaudit.log=ddl,role.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 54 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Logs",
+          "region": "ap-northeast-2",
+          "logGroupNames": ["/aws/rds/instance/petclinic-db/postgresql"],
+          "expression": "fields @timestamp, @message | filter @message like /AUDIT/ | sort @timestamp desc | limit 30"
+        }
+      ],
+      "options": { "showHeader": true, "cellHeight": "sm", "footer": { "show": false } },
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true } }, "overrides": [] }
+    },
+    {
+      "id": 26,
+      "type": "table",
+      "title": "EKS 컨트롤 플레인 (api · audit · authenticator)",
+      "description": "로그 그룹 /aws/eks/petclinic-prod-eks/cluster. WAS stdout은 이 그룹에 없다.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 62 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Logs",
+          "region": "ap-northeast-2",
+          "logGroupNames": ["/aws/eks/petclinic-prod-eks/cluster"],
+          "expression": "fields @timestamp, @logStream, @message | sort @timestamp desc | limit 40"
+        }
+      ],
+      "options": { "showHeader": true, "cellHeight": "sm", "footer": { "show": false } },
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true } }, "overrides": [] }
+    }
+  ]
+}
