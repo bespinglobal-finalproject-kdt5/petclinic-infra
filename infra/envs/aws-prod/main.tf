@@ -50,6 +50,8 @@ module "eks" {
   node_scaling           = var.node_scaling
   node_release_version   = var.node_release_version
   addon_versions         = var.addon_versions
+  # [추가] 루트 변수의 Ubuntu AMI를 EKS 모듈에 전달한다.
+  ubuntu_eks_ami_id      = var.ubuntu_eks_ami_id
 }
 
 module "cloudfront" {

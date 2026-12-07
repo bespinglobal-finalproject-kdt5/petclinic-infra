@@ -43,3 +43,9 @@ variable "node_release_version" {
 variable "addon_versions" {
   type = map(string)
 }
+
+# [추가] 운영 tfvars.json에서 승인한 Ubuntu EKS AMI ID를 받는다.
+variable "ubuntu_eks_ami_id" {
+  description = "Reviewed Canonical Ubuntu 24.04 EKS AMD64 AMI ID."
+  type        = string
+}
