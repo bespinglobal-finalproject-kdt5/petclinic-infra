@@ -25,6 +25,7 @@ locals {
     "gateway/subnet-ids"       = join(",", local.kubernetes_deploy.subnet_ids)
     "gateway/prefix-list-id"   = local.kubernetes_deploy.prefix_list
     "gateway/certificate-arn"  = local.kubernetes_deploy.certificate_arn
+    "gateway/access-log-bucket" = module.audit.access_log_bucket_id
     "controllers/lbc-role-arn" = local.kubernetes_deploy.lbc_role
     "controllers/ca-role-arn"  = local.kubernetes_deploy.ca_role
     "management/instance-id"   = module.seoul_vpc2.management_instance_id
