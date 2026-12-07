@@ -1,8 +1,12 @@
-# VNet 10.30.0.0/25. 퍼블릭 서브넷 없음. 앞에서부터 칸을 붙였다.
-#   10.30.0.0/27   private  0–31    Pet-DR-vm (앱은 컨테이너)
-#   10.30.0.32/27  db       32–63   Flexible Server
-#   10.30.0.64/26  예비     64–127  서브넷 안 만듦
-# 노트북 입구는 VM 공인 IP. NAT 출구는 Public-IP. Application Gateway 없음.
+# VNet 10.30.0.0/24. ver.3 도면의 주소 공간과 맞춘다.
+# GatewaySubnet 10.30.0.96/27은 예전 /25 안에도 들어가지만, 도면이 /24라 주소 공간 자체를 늘린다.
+# 기존 private·db 접두어는 유지한다. 이 서브넷에는 VM·Flexible Server·NAT·ALB를 넣지 않는다.
+#   10.30.0.0/27   private         0–31    Pet-DR-vm
+#   10.30.0.32/27  db              32–63   Flexible Server
+#   10.30.0.64/27  비움            64–95
+#   10.30.0.96/27  GatewaySubnet   96–127  이름은 Azure VPN Gateway가 요구하는 철자 그대로
+#   10.30.0.128/25 비움            128–255 /24로 늘리며 생긴 나머지
+# 노트북 입구는 VM 공인 IP. NAT 출구는 Public-IP. VPN Gateway 리소스는 다음 칸이다.
 
 data "azurerm_resource_group" "this" {
   name = var.resource_group_name
@@ -12,7 +16,7 @@ resource "azurerm_virtual_network" "services_vnet" {
   name                = "Services-VNet"
   resource_group_name = data.azurerm_resource_group.this.name
   location            = data.azurerm_resource_group.this.location
-  address_space       = ["10.30.0.0/25"]
+  address_space       = ["10.30.0.0/24"]
 }
 
 resource "azurerm_subnet" "private" {
@@ -37,6 +41,14 @@ resource "azurerm_subnet" "db" {
       ]
     }
   }
+}
+
+# Azure VPN Gateway는 이 이름과 다른 서브넷에 배포되지 않는다. 워크로드를 같이 두면 게이트웨이 배포가 거절된다.
+resource "azurerm_subnet" "gateway" {
+  name                 = "GatewaySubnet"
+  resource_group_name  = data.azurerm_resource_group.this.name
+  virtual_network_name = azurerm_virtual_network.services_vnet.name
+  address_prefixes     = ["10.30.0.96/27"]
 }
 
 resource "azurerm_public_ip" "public_ip" {

@@ -27,7 +27,7 @@ PetClinic의 공개 주소는 `mission-critical.site`다. CloudFront가 Angular 
 |---|---|
 | AWS 서울 서비스 VPC · `10.10.0.0/22` | 2a·2c의 앱 서브넷에 EKS 워커, DB 서브넷에 Multi-AZ RDS를 배치한다. Terraform에서 RDS의 `publicly_accessible`은 `true`이며, 도면은 애플리케이션과 DR 연결이 사용하는 DB 접근 경로를 표시한다. 운영 조회에서 확인한 로드 밸런서는 웹 API용 내부 ALB와 Azure DB 접속용 공개 NLB다. |
 | AWS 서울 관리 VPC · `10.20.0.0/24` | 빌드·관리·관측 EC2에 SSM으로 접속한다. 관리 EC2는 VPC 피어링으로 EKS 관리 API(443)와 RDS(5432)에 접근한다. 관측 서버 구성에는 Grafana·Prometheus·Loki가 있다. |
-| Azure Korea Central VNet · `10.30.0.0/25` | Terraform은 Ubuntu 점프 VM, 사설 DNS 및 PostgreSQL Flexible Server를 정의한다. VM·DB 서브넷은 송신 NAT를 공유한다. 서울 DB 접속 경로는 Azure 고정 송신 IP → AWS 공개 NLB(5432) → RDS 주 인스턴스의 사설 IP다. DB 복제 상태와 사용자 트래픽 자동 전환은 별도 검증 대상이다. |
+| Azure Korea Central VNet · `10.30.0.0/24` | Terraform은 Ubuntu 점프 VM, 사설 DNS, PostgreSQL Flexible Server, VPN Gateway용 `GatewaySubnet`(`10.30.0.96/27`)을 정의한다. 게이트웨이 리소스는 아직 없다. VM·DB 서브넷은 송신 NAT를 공유한다. 서울 DB 접속 경로는 Azure 고정 송신 IP → AWS 공개 NLB(5432) → RDS 주 인스턴스의 사설 IP다. DB 복제 상태와 사용자 트래픽 자동 전환은 별도 검증 대상이다. |
 | RDS 자동 백업 | 코드 목표는 7일이다. 12월 1일 운영 조회에서 현재 보존 기간은 0일, 적용 대기값은 7일이었다. |
 
 [관리망 피어링](infra/envs/aws-prod/connectivity/) · [관측 서버](infra/envs/aws-prod/seoul-vpc2-management/server/grafana.tf) · [서울 RDS](infra/envs/aws-prod/seoul-vpc1-service/rds-database.tf) · [Azure 접속용 NLB](infra/envs/aws-prod/seoul-vpc1-service/azure-dr-nlb.tf) · [Azure DR](infra/envs/azure-dr/README.md)
