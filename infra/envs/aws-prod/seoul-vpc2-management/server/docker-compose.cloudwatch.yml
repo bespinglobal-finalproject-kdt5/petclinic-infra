@@ -1,6 +1,6 @@
-# 공유 docker-compose.yml 은 Prometheus·Loki와 같이 쓴다. CloudWatch DS 마운트만 여기서 덮어쓴다.
+# 공유 docker-compose.yml 은 Prometheus·Loki와 같이 쓴다. CloudWatch DS와 Overview JSON 마운트만 여기서 덮어쓴다.
 # volumes 목록은 병합이 아니라 교체라 grafana_data 도 다시 적는다.
-# 대시보드 JSON 마운트는 Explore 확인 후에 넣는다.
+# JSON은 provisioning/dashboards 에 두지 않는다. 그 디렉터리는 provider YAML만 읽고, Grafana가 YAML을 대시보드로 해석한다.
 services:
   grafana:
     environment:
@@ -9,3 +9,5 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./dashboards:/var/lib/grafana/dashboards-seoul:ro

@@ -20,3 +20,8 @@ variable "grafana_datasources_yaml" {
   description = "서울 Grafana CloudWatch DS provisioning YAML. RDS-cloud-log 모듈이 파일을 넘긴다."
   type        = string
 }
+
+variable "grafana_dashboard_overview_json" {
+  description = "서울 Grafana Overview 대시보드 JSON. RDS-cloud-log 모듈이 파일을 넘긴다."
+  type        = string
+}

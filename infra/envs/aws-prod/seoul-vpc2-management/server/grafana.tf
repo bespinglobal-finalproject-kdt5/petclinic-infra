@@ -30,18 +30,15 @@ resource "aws_instance" "grafana" {
     aws_vpc_endpoint.ssm
   ]
 
-  user_data = templatefile("${path.module}/grafana-user-data.sh.tftpl", {
-    compose_yml              = file("${path.module}/../../../../observability-ec2/docker/docker-compose.yml")
-    compose_cloudwatch_yml   = file("${path.module}/docker-compose.cloudwatch.yml")
-    prometheus_yml           = file("${path.module}/../../../../observability-ec2/docker/prometheus.yml")
-    loki_yaml                = file("${path.module}/../../../../observability-ec2/docker/loki-config.yaml")
-    grafana_datasources_yaml = var.grafana_datasources_yaml
-    grafana_admin_password   = var.grafana_admin_password
-  })
+  user_data = local.grafana_user_data
   # 이 설치 스크립트는 새 서버가 처음 부팅할 때 쓴다. 스크립트 수정만으로 기존 EC2를 교체하면 위 설정에 따라 루트 디스크도 삭제된다.
-  # 그래서 기존 서버에서는 이 두 항목의 변경을 무시한다. 실행 중인 Grafana에 바꾼 설정을 적용하려면 별도로 배포한다.
+  # 그래서 기존 서버에서는 이 두 항목의 변경을 무시한다. Overview JSON도 다음 재생성 때 깔린다. 실행 중인 Grafana에 바꾼 설정을 적용하려면 별도로 배포한다.
   lifecycle {
     ignore_changes = [user_data, user_data_replace_on_change]
+    precondition {
+      condition     = length(nonsensitive(local.grafana_user_data)) <= 16384
+      error_message = "Grafana user_data가 EC2 한도 16384바이트를 넘습니다. Overview JSON은 base64gzip으로 넣고, 원문을 스크립트에 붙이지 마세요."
+    }
   }
 }
 

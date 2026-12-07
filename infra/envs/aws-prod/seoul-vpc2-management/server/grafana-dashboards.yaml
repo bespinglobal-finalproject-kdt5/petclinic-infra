@@ -1,0 +1,13 @@
+# Grafana file provisioning. YAML은 provisioning/dashboards 에만 둔다.
+# JSON을 같은 디렉터리에 두면 Grafana가 대시보드가 아니라 provider 설정으로 읽는다.
+apiVersion: 1
+providers:
+  - name: petclinic-seoul
+    orgId: 1
+    folder: ""
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards-seoul
