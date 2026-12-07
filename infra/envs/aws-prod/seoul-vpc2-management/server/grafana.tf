@@ -17,8 +17,8 @@ resource "aws_instance" "grafana" {
   }
 
   metadata_options {
-    http_endpoint               = "enabled"
-    http_tokens                 = "required"
+    http_endpoint = "enabled"
+    http_tokens   = "required"
     # Docker Grafana가 IMDS 토큰을 받으려면 홉이 2다. 기본 1이면 컨테이너에서 역할 증명이 끊긴다.
     http_put_response_hop_limit = 2
   }
@@ -26,7 +26,7 @@ resource "aws_instance" "grafana" {
   tags = merge(local.tags, { Name = "${local.grafana_name}-server" })
   depends_on = [
     aws_iam_role_policy_attachment.grafana_ssm,
-    aws_iam_role_policy_attachment.grafana_cloudwatch_read_only,
+    aws_iam_role_policy.grafana_cloudwatch_metrics,
     aws_vpc_endpoint.ssm
   ]
 
@@ -102,9 +102,40 @@ resource "aws_iam_instance_profile" "grafana" {
   tags = merge(local.tags, { Name = "${local.grafana_name}-ssm" })
 }
 
-resource "aws_iam_role_policy_attachment" "grafana_cloudwatch_read_only" {
-  role       = aws_iam_role.grafana.name
-  policy_arn = "arn:aws:iam::aws:policy/CloudWatchReadOnlyAccess"
+# CloudWatchReadOnlyAccess는 로그 원문까지 계정 전체에서 읽는다. 메트릭만 여기에 두고, 로그는 S3/archive.tf가 EKS·RDS만 연다.
+data "aws_iam_policy_document" "grafana_cloudwatch_metrics" {
+  statement {
+    sid    = "ReadCloudWatchMetrics"
+    effect = "Allow"
+    actions = [
+      "cloudwatch:GetMetricData",
+      "cloudwatch:GetMetricStatistics",
+      "cloudwatch:ListMetrics",
+      "cloudwatch:DescribeAlarms",
+      "cloudwatch:DescribeAlarmsForMetric",
+      "cloudwatch:DescribeAlarmHistory",
+      "cloudwatch:GetInsightRuleReport",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ReadTagsForMetricDimensions"
+    effect = "Allow"
+    actions = [
+      "ec2:DescribeTags",
+      "ec2:DescribeInstances",
+      "ec2:DescribeRegions",
+      "tag:GetResources",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "grafana_cloudwatch_metrics" {
+  name   = "cloudwatch-metrics"
+  role   = aws_iam_role.grafana.id
+  policy = data.aws_iam_policy_document.grafana_cloudwatch_metrics.json
 }
 
 

@@ -1,5 +1,5 @@
 # Grafana 1단계. Connections 에 액세스 키를 넣지 않는다.
-# Grafana EC2 역할이 CloudWatchReadOnlyAccess 를 이미 달고 있다. authType default 가 그 역할을 쓴다.
+# Grafana EC2 역할이 메트릭 전용 인라인과 archive.tf 의 EKS·RDS 로그 권한을 쓴다. authType default 가 그 역할을 쓴다.
 # defaultRegion 은 서울. Explore 에서 CF·WAF 메트릭만 리전을 us-east-1 로 바꾼다.
 apiVersion: 1
 datasources:
