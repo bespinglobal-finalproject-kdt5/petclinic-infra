@@ -182,3 +182,8 @@ variable "azure_dr_nat_public_ip" {
     error_message = "Supply the Azure DR NAT IPv4 address."
   }
 }
+
+variable "ubuntu_eks_ami_id" {
+  description = "Reviewed Canonical Ubuntu 24.04 EKS AMD64 AMI ID."
+  type        = string
+}

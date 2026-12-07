@@ -1,3 +1,4 @@
+# [유지] 1차 적용 동안 기존 Amazon Linux Launch Template과 app 그룹을 함께 둔다.
 resource "aws_launch_template" "node" {
   name_prefix = "${var.cluster_name}-node-"
 
@@ -44,5 +45,82 @@ resource "aws_eks_node_group" "app" {
   lifecycle {
     ignore_changes = [scaling_config[0].desired_size]
   }
+  depends_on = [aws_iam_role_policy_attachment.node, aws_eks_addon.cni]
+}
+
+# [추가] 기존 app 그룹 블록 뒤에 Canonical Ubuntu EKS AMI 조회를 추가한다.
+data "aws_ami" "ubuntu_eks_2404" {
+  owners = ["099720109477"]
+
+  filter {
+    name   = "image-id"
+    values = [var.ubuntu_eks_ami_id]
+  }
+
+  filter {
+    name   = "name"
+    values = ["ubuntu-eks/k8s_${var.kubernetes_version}/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+  }
+}
+
+# [추가] Ubuntu 전용 Launch Template. 기존 IMDSv2와 암호화 gp3 설정을 유지한다.
+resource "aws_launch_template" "node_ubuntu" {
+  name_prefix = "${var.cluster_name}-ubuntu-node-"
+  image_id    = data.aws_ami.ubuntu_eks_2404.id
+
+  # [추가] 커스텀 AMI에서 기존 EKS 클러스터에 등록하도록 부트스트랩을 실행한다.
+  user_data = base64encode(<<-BOOTSTRAP
+    #!/bin/bash
+    /etc/eks/bootstrap.sh '${aws_eks_cluster.this.name}' \
+      --kubelet-extra-args '--node-labels=eks.amazonaws.com/nodegroup=app-m7i-ubuntu,eks.amazonaws.com/capacityType=ON_DEMAND'
+  BOOTSTRAP
+  )
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  block_device_mappings {
+    device_name = data.aws_ami.ubuntu_eks_2404.root_device_name
+    ebs {
+      volume_size           = 30
+      volume_type           = "gp3"
+      encrypted             = true
+      delete_on_termination = true
+    }
+  }
+}
+
+# [추가] m7i.large + Ubuntu 24.04 그룹. 기존 노드 역할·서브넷·CA 범위를 재사용한다.
+resource "aws_eks_node_group" "app_m7i_ubuntu" {
+  cluster_name    = aws_eks_cluster.this.name
+  node_group_name = "app-m7i-ubuntu"
+  node_role_arn   = aws_iam_role.node.arn
+  subnet_ids      = local.app_subnet_ids
+  instance_types  = ["m7i.large"]
+  capacity_type   = "ON_DEMAND"
+  labels          = { workload = "petclinic" }
+
+  launch_template {
+    id      = aws_launch_template.node_ubuntu.id
+    version = aws_launch_template.node_ubuntu.latest_version
+  }
+
+  scaling_config {
+    min_size     = var.node_scaling.min
+    desired_size = var.node_scaling.desired
+    max_size     = var.node_scaling.max
+  }
+
+  update_config {
+    max_unavailable = 1
+  }
+
+  lifecycle {
+    ignore_changes = [scaling_config[0].desired_size]
+  }
+
   depends_on = [aws_iam_role_policy_attachment.node, aws_eks_addon.cni]
 }

@@ -11,6 +11,7 @@ backend.hcl
 *.tfvars
 *.tfvars.json
 *.tfplan
+tfvars.json
 
 # 이 파일은 도메인·버킷명처럼 팀이 공유하는 운영값이라 Git에 포함한다. 비밀번호가 있는 tfvars는 계속 제외한다.
 !infra/envs/aws-prod/existing-prod.auto.tfvars
