@@ -33,10 +33,11 @@ locals {
       region    = "us-east-1"
       statistic = "Sum"
     }
-    # 6행. 차단 요청 수. 로그 그룹은 만들지 않는다. 메트릭만 Explore한다.
-    waf_blocked_requests = {
+    # 6행. 지금은 waf.tf 규칙이 Count라 실제 차단이 없다. BlockedRequests는 0일 수 있다.
+    # 탐지 수는 CountedRequests. Block으로 바꾼 뒤에 BlockedRequests를 본다. 차단 로그 그룹은 아직 안 만든다.
+    waf_counted_requests = {
       namespace = "AWS/WAFV2"
-      metric    = "BlockedRequests"
+      metric    = "CountedRequests"
       region    = "us-east-1"
       statistic = "Sum"
     }
