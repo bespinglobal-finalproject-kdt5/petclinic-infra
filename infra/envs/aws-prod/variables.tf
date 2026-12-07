@@ -187,3 +187,14 @@ variable "ubuntu_eks_ami_id" {
   description = "Reviewed Canonical Ubuntu 24.04 EKS AMD64 AMI ID."
   type        = string
 }
+
+# Azure VPN Gateway 공인 IP. null이면 VGW와 VPN Connection을 만들지 않는다.
+# NLB 구독이 쓰는 NAT 공인 IP와 다른 주소다.
+variable "azure_vpn_gateway_public_ip" {
+  type    = string
+  default = null
+  validation {
+    condition     = var.azure_vpn_gateway_public_ip == null || can(cidrnetmask("${var.azure_vpn_gateway_public_ip}/32"))
+    error_message = "Azure VPN Gateway 공인 IP는 IPv4 주소이거나 비운다."
+  }
+}
