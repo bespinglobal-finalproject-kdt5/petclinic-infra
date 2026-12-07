@@ -18,20 +18,20 @@ variable "kubernetes_deploy_reader_role_name" {
 locals {
   kubernetes_parameter_path = "/petclinic/${var.environment}/kubernetes"
   kubernetes_parameters = {
-    "aws/account-id"           = local.kubernetes_deploy.account_id
-    "aws/region"               = local.kubernetes_deploy.region
-    "eks/cluster-name"         = local.kubernetes_deploy.cluster_name
-    "network/vpc-id"           = local.kubernetes_deploy.vpc_id
-    "gateway/subnet-ids"       = join(",", local.kubernetes_deploy.subnet_ids)
-    "gateway/prefix-list-id"   = local.kubernetes_deploy.prefix_list
-    "gateway/certificate-arn"  = local.kubernetes_deploy.certificate_arn
+    "aws/account-id"            = local.kubernetes_deploy.account_id
+    "aws/region"                = local.kubernetes_deploy.region
+    "eks/cluster-name"          = local.kubernetes_deploy.cluster_name
+    "network/vpc-id"            = local.kubernetes_deploy.vpc_id
+    "gateway/subnet-ids"        = join(",", local.kubernetes_deploy.subnet_ids)
+    "gateway/prefix-list-id"    = local.kubernetes_deploy.prefix_list
+    "gateway/certificate-arn"   = local.kubernetes_deploy.certificate_arn
     "gateway/access-log-bucket" = module.audit.access_log_bucket_id
-    "controllers/lbc-role-arn" = local.kubernetes_deploy.lbc_role
-    "controllers/ca-role-arn"  = local.kubernetes_deploy.ca_role
-    "management/instance-id"   = module.seoul_vpc2.management_instance_id
-    "db/host"                  = local.kubernetes_deploy.db.host
-    "db/port"                  = tostring(local.kubernetes_deploy.db.port)
-    "db/name"                  = local.kubernetes_deploy.db.name
+    "controllers/lbc-role-arn"  = local.kubernetes_deploy.lbc_role
+    "controllers/ca-role-arn"   = local.kubernetes_deploy.ca_role
+    "management/instance-id"    = module.seoul_vpc2.management_instance_id
+    "db/host"                   = local.kubernetes_deploy.db.host
+    "db/port"                   = tostring(local.kubernetes_deploy.db.port)
+    "db/name"                   = local.kubernetes_deploy.db.name
   }
 }
 
