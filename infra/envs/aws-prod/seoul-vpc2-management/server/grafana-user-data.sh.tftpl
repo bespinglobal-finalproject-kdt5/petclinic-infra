@@ -25,8 +25,17 @@ cat > /opt/observability/.env << EOF                    # Grafana 관리자 비�
 GF_SECURITY_ADMIN_PASSWORD=${grafana_admin_password}
 EOF
 
+cat > /opt/observability/docker-compose.cloudwatch.yml << 'EOF'
+${compose_cloudwatch_yml}
+EOF
+
+install -d -o ubuntu -g ubuntu /opt/observability/provisioning/datasources
+cat > /opt/observability/provisioning/datasources/cloudwatch.yaml << 'EOF'
+${grafana_datasources_yaml}
+EOF
+
 chown -R ubuntu:ubuntu /opt/observability               # 디렉터리 소유권
 chmod 600 /opt/observability/.env                       # .env 다른 유저 읽기 금지
 
 cd /opt/observability
-docker compose up -d                                    # 이미지 pull 후 세 컨테이너 기동
+docker compose -f docker-compose.yml -f docker-compose.cloudwatch.yml up -d
