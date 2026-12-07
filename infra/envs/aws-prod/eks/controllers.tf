@@ -85,8 +85,8 @@ resource "aws_iam_role_policy" "ca" {
         Resource = "*"
       },
       {
-        Effect   = "Allow"
-        Action   = ["autoscaling:SetDesiredCapacity", "autoscaling:TerminateInstanceInAutoScalingGroup"]
+        Effect = "Allow"
+        Action = ["autoscaling:SetDesiredCapacity", "autoscaling:TerminateInstanceInAutoScalingGroup"]
         # [교체] CA가 이전 기간에 기존·신규 ASG를 모두 조절하게 한다.
         Resource = [
           "arn:aws:autoscaling:${var.aws_region}:${var.aws_account_id}:autoScalingGroup:*:autoScalingGroupName/${local.asg_name}",
