@@ -1,4 +1,4 @@
-# CloudFront·ALB 액세스 로그용 S3만 준비한다. CF/ALB 로깅은 켜지 않고, Grafana에도 붙이지 않는다. 필요 시 Athena로 조회한다.
+# CloudFront Standard Logs·WAF 원문·(준비된) ALB 액세스 로그용 S3. Grafana는 이 버킷을 읽지 않는다. 필요 시 Athena로 조회한다.
 
 #################### CF / ALB access log S3 bucket ####################
 
@@ -116,4 +116,31 @@ resource "aws_s3_bucket_policy" "access" {
     aws_s3_bucket_public_access_block.access, # 퍼블릭 차단이 먼저 적용되게 한다.
     aws_s3_bucket_ownership_controls.access,  # 소유권 설정이 먼저 끝나게 한다.
   ]
+}
+
+# 표: Standard Logs·WAF 원문 보관 90일. Grafana가 아니라 S3 창고만 해당한다.
+resource "aws_s3_bucket_lifecycle_configuration" "access" {
+  bucket = aws_s3_bucket.access.id
+
+  rule {
+    id     = "expire-cloudfront-after-90-days"
+    status = "Enabled"
+    filter {
+      prefix = "cloudfront/"
+    }
+    expiration {
+      days = 90
+    }
+  }
+
+  rule {
+    id     = "expire-waf-after-90-days"
+    status = "Enabled"
+    filter {
+      prefix = "waf/"
+    }
+    expiration {
+      days = 90
+    }
+  }
 }

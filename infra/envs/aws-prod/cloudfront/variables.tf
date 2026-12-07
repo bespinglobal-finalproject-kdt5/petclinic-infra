@@ -63,10 +63,10 @@ variable "web_acl_name" {
   description = "Physical name and metric name of the CloudFront web ACL."
 }
 
-# CloudFront Standard Logs v2 요청 원문 로그를 적재할 S3 버킷 ARN (S3/access.tf 버킷)
+# CloudFront Standard Logs v2와 WAF 원문(Firehose → waf/)을 적재할 S3 버킷 ARN (S3/access.tf 버킷)
 variable "access_log_bucket_arn" {
   type        = string
   nullable    = false
-  description = "ARN of the S3 bucket that receives CloudFront Standard Logs v2."
+  description = "ARN of the Seoul access-log bucket for CloudFront Standard Logs v2 and WAF Firehose."
 }
 

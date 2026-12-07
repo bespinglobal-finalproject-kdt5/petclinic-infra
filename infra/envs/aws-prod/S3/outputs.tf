@@ -9,7 +9,7 @@ output "cloudtrail_bucket_id" {
 }
 
 output "access_log_bucket_id" {
-  description = "S3 bucket prepared for CloudFront and ALB access logs. Logging is not enabled on CF/ALB."
+  description = "S3 bucket for CloudFront Standard Logs, WAF Firehose (waf/), and prepared ALB access logs. Grafana does not read this bucket."
   value       = aws_s3_bucket.access.id
 }
 
