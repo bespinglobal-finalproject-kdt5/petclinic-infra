@@ -341,7 +341,8 @@
       "id": 7,
       "type": "stat",
       "title": "WAF CountedRequests (최근 1분)",
-      "description": "CloudFront WAF에는 Region 차원이 없다. 관리 규칙 그룹의 Count는 WebACL 합계가 아니라 Rule=ALL 과 RuleGroup 이다.",
+      "description": "CloudFront WAF에는 Region 차원이 없다. 관리 규칙 그룹의 Count는 WebACL 합계가 아니라 Rule=ALL 과 RuleGroup 이다. CountedRequests는 0을 보내지 않으므로 이 칸만 최근 1분을 보고, 점이 없으면 0으로 둔다.",
+      "timeFrom": "1m",
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
       "gridPos": { "h": 4, "w": 6, "x": 6, "y": 7 },
       "targets": [
@@ -396,12 +397,13 @@
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": { "calcs": ["last"], "fields": "", "values": false },
         "textMode": "auto"
       },
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "noValue": "0",
           "thresholds": {
             "mode": "absolute",
             "steps": [
