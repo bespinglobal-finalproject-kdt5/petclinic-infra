@@ -6,7 +6,7 @@
 #   10.30.0.64/27  비움            64–95
 #   10.30.0.96/27  GatewaySubnet   96–127  이름은 Azure VPN Gateway가 요구하는 철자 그대로
 #   10.30.0.128/25 비움            128–255 /24로 늘리며 생긴 나머지
-# 노트북 입구는 VM 공인 IP. NAT 출구는 Public-IP. VPN Gateway 리소스는 다음 칸이다.
+# 노트북 입구는 VM 공인 IP. NAT 출구는 Public-IP. VPN Gateway 공인 IP는 이 NAT과 다른 주소다.
 
 data "azurerm_resource_group" "this" {
   name = var.resource_group_name

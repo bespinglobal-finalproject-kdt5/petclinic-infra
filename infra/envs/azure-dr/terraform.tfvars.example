@@ -6,3 +6,6 @@ vm_admin_username        = "azureuser"
 vm_ssh_public_key        = "ssh-ed25519 AAAA 여기에-공개키"
 db_administrator_login   = "petclinic"
 db_administrator_password = "대소문자-숫자-기호-포함"
+# AWS VPN을 만든 뒤에만 채운다. 비우면 VPN Gateway만 만든다.
+# aws_tunnel1_address = "AWS-1번-터널-공인-IP"
+# vpn_shared_key      = "AWS가-발급한-PSK"

@@ -6,7 +6,7 @@
 
 | 항목 | 현재 기준 |
 |---|---|
-| VNet | `Services-VNet` `10.30.0.0/24`. `GatewaySubnet` `10.30.0.96/27`은 VPN Gateway 자리만 비워 둔다. 게이트웨이 리소스는 아직 없다 |
+| VNet | `Services-VNet` `10.30.0.0/24`. `GatewaySubnet` `10.30.0.96/27` 위에 `Pet-DR-vpngw`(VpnGw1AZ, 라우트 기반). 복제 구독 host는 아직 NLB다 |
 | 프라이빗 | `Pet-DR-private-1` `10.30.0.0/27`, Ubuntu 24.04 VM, SSH 22는 `my_ip`만 |
 | DB | `Pet-DR-db-1` `10.30.0.32/27` 위임, PostgreSQL 16 Flexible Server, `Standard_B2ats_v2`(2 vCore, 1 GiB), 공인 접속 꺼짐 |
 | NAT | VM·DB 서브넷이 인터넷으로 송신할 때 `Public-IP`를 쓴다. 서울 사설 RDS로의 접근에는 두 클라우드 사이의 라우팅이 별도로 필요하다. |

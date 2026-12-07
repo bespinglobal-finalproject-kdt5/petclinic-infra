@@ -39,3 +39,17 @@ variable "db_administrator_password" {
   type      = string
   sensitive = true
 }
+
+# AWS Site-to-Site VPN 1번 터널의 바깥 공인 IP. 게이트웨이만 만드는 적용에서는 비운다.
+# 구독 host로 쓰지 않는다. 구독 host는 RDS writer 사설 IP다.
+variable "aws_tunnel1_address" {
+  type    = string
+  default = null
+}
+
+# AWS가 발급한 1번 터널 PSK. terraform.tfvars에만 둔다.
+variable "vpn_shared_key" {
+  type      = string
+  sensitive = true
+  default   = null
+}
