@@ -17,8 +17,10 @@ resource "aws_instance" "grafana" {
   }
 
   metadata_options {
-    http_endpoint = "enabled"
-    http_tokens   = "required"
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    # Docker Grafana가 IMDS 토큰을 받으려면 홉이 2다. 기본 1이면 컨테이너에서 역할 증명이 끊긴다.
+    http_put_response_hop_limit = 2
   }
 
   tags = merge(local.tags, { Name = "${local.grafana_name}-server" })
