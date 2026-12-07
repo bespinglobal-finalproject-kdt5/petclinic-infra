@@ -1,0 +1,59 @@
+# 12월 7일 수동 표 8행. 메트릭은 AWS가 이미 쌓는다. 여기서는 Grafana가 읽을 이름만 고정한다.
+# 대시보드 JSON은 Explore에서 값이 나온 뒤에 넣는다. WAF 차단 로그 스위치는 아직 켜지 않는다.
+locals {
+  grafana_cloudwatch_rows = {
+    # 1행. Grafana가 CloudWatch를 읽게 하는 DS. 키는 YAML에 없고 EC2 IAM을 쓴다.
+    cloudwatch_datasource = {
+      grafana_uid    = "cloudwatch-prod"
+      auth_type      = "default"
+      default_region = "ap-northeast-2"
+    }
+    # 2행. 정적 사이트 캐시 적중. 네임스페이스 AWS/CloudFront, 리전 us-east-1. DistributionId는 배포 ID.
+    cloudfront_cache_hit_rate = {
+      namespace = "AWS/CloudFront"
+      metric    = "CacheHitRate"
+      region    = "us-east-1"
+      statistic = "Average"
+    }
+    # 3행. 뷰어 5xx 비율. DR 조건 ②를 사람이 CloudWatch·Grafana에서 볼 때 이 이름을 쓴다.
+    cloudfront_5xx_error_rate = {
+      namespace = "AWS/CloudFront"
+      metric    = "5xxErrorRate"
+      region    = "us-east-1"
+      statistic = "Average"
+    }
+    # 4행. Standard Logs v2는 cloudfront/logging.tf가 이미 서울 S3로 보낸다. Grafana 패널이 아니라 로그 창고다.
+    cloudfront_standard_logs_v2 = {
+      enabled_in = "infra/envs/aws-prod/cloudfront/logging.tf"
+    }
+    # 5행. 허용 요청 수. AWS/WAFV2, us-east-1, WebACL·Rule·Region 디멘션. 규칙별 Count는 waf.tf cloudwatch_metrics_enabled.
+    waf_allowed_requests = {
+      namespace = "AWS/WAFV2"
+      metric    = "AllowedRequests"
+      region    = "us-east-1"
+      statistic = "Sum"
+    }
+    # 6행. 지금은 waf.tf 규칙이 Count라 실제 차단이 없다. BlockedRequests는 0일 수 있다.
+    # 탐지 수는 CountedRequests. Block으로 바꾼 뒤에 BlockedRequests를 본다. 차단 로그 그룹은 아직 안 만든다.
+    waf_counted_requests = {
+      namespace = "AWS/WAFV2"
+      metric    = "CountedRequests"
+      region    = "us-east-1"
+      statistic = "Sum"
+    }
+    # 7행. ALB가 타깃에 넘긴 5xx. AWS/ApplicationELB, ap-northeast-2, LoadBalancer 디멘션.
+    alb_target_5xx = {
+      namespace = "AWS/ApplicationELB"
+      metric    = "HTTPCode_Target_5XX_Count"
+      region    = "ap-northeast-2"
+      statistic = "Sum"
+    }
+    # 8행. 타깃 응답 시간. 같은 ALB 디멘션. 단위는 초.
+    alb_target_response_time = {
+      namespace = "AWS/ApplicationELB"
+      metric    = "TargetResponseTime"
+      region    = "ap-northeast-2"
+      statistic = "Average"
+    }
+  }
+}

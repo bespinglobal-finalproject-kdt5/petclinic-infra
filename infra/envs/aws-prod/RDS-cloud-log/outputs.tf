@@ -31,3 +31,13 @@ output "cloudwatch_metrics" {
   description = "이번 패널이 읽는 메트릭. 통계와 단위는 콘솔 이름 기준이다."
   value       = local.cloudwatch_metrics
 }
+
+output "grafana_datasources_yaml" {
+  description = "서울 Grafana가 CloudWatch를 IAM으로 읽게 하는 provisioning YAML."
+  value       = file("${path.module}/grafana_datasources.yaml")
+}
+
+output "grafana_cloudwatch_rows" {
+  description = "12월 7일 표 8행. Explore에서 이 이름·리전으로 확인한다."
+  value       = local.grafana_cloudwatch_rows
+}

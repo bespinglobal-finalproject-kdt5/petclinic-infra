@@ -32,8 +32,9 @@ module "seoul_vpc2" {
   availability_zone = var.availability_zones[0]
   service_peer_id   = module.connectivity.peering_connection_id
   # 운영 설정에 적어 둔 현재 IP를 서버까지 전달해 Grafana 접속 주소를 유지한다.
-  grafana_private_ip     = var.grafana_private_ip
-  grafana_admin_password = var.grafana_admin_password
+  grafana_private_ip       = var.grafana_private_ip
+  grafana_admin_password   = var.grafana_admin_password
+  grafana_datasources_yaml = module.rds_cloud_log.grafana_datasources_yaml
 }
 
 module "eks" {

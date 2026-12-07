@@ -19,20 +19,24 @@ resource "aws_instance" "grafana" {
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required"
+    # Docker Grafana가 IMDS 토큰을 받으려면 홉이 2다. 기본 1이면 컨테이너에서 역할 증명이 끊긴다.
+    http_put_response_hop_limit = 2
   }
 
   tags = merge(local.tags, { Name = "${local.grafana_name}-server" })
   depends_on = [
     aws_iam_role_policy_attachment.grafana_ssm,
-    aws_iam_role_policy_attachment.grafana_cloudwatch_read_only,
+    aws_iam_role_policy.grafana_cloudwatch_metrics,
     aws_vpc_endpoint.ssm
   ]
 
   user_data = templatefile("${path.module}/grafana-user-data.sh.tftpl", {
-    compose_yml            = file("${path.module}/../../../../observability-ec2/docker/docker-compose.yml")
-    prometheus_yml         = file("${path.module}/../../../../observability-ec2/docker/prometheus.yml")
-    loki_yaml              = file("${path.module}/../../../../observability-ec2/docker/loki-config.yaml")
-    grafana_admin_password = var.grafana_admin_password
+    compose_yml              = file("${path.module}/../../../../observability-ec2/docker/docker-compose.yml")
+    compose_cloudwatch_yml   = file("${path.module}/docker-compose.cloudwatch.yml")
+    prometheus_yml           = file("${path.module}/../../../../observability-ec2/docker/prometheus.yml")
+    loki_yaml                = file("${path.module}/../../../../observability-ec2/docker/loki-config.yaml")
+    grafana_datasources_yaml = var.grafana_datasources_yaml
+    grafana_admin_password   = var.grafana_admin_password
   })
   # 이 설치 스크립트는 새 서버가 처음 부팅할 때 쓴다. 스크립트 수정만으로 기존 EC2를 교체하면 위 설정에 따라 루트 디스크도 삭제된다.
   # 그래서 기존 서버에서는 이 두 항목의 변경을 무시한다. 실행 중인 Grafana에 바꾼 설정을 적용하려면 별도로 배포한다.
@@ -98,9 +102,40 @@ resource "aws_iam_instance_profile" "grafana" {
   tags = merge(local.tags, { Name = "${local.grafana_name}-ssm" })
 }
 
-resource "aws_iam_role_policy_attachment" "grafana_cloudwatch_read_only" {
-  role       = aws_iam_role.grafana.name
-  policy_arn = "arn:aws:iam::aws:policy/CloudWatchReadOnlyAccess"
+# CloudWatchReadOnlyAccess는 로그 원문까지 계정 전체에서 읽는다. 메트릭만 여기에 두고, 로그는 S3/archive.tf가 EKS·RDS만 연다.
+data "aws_iam_policy_document" "grafana_cloudwatch_metrics" {
+  statement {
+    sid    = "ReadCloudWatchMetrics"
+    effect = "Allow"
+    actions = [
+      "cloudwatch:GetMetricData",
+      "cloudwatch:GetMetricStatistics",
+      "cloudwatch:ListMetrics",
+      "cloudwatch:DescribeAlarms",
+      "cloudwatch:DescribeAlarmsForMetric",
+      "cloudwatch:DescribeAlarmHistory",
+      "cloudwatch:GetInsightRuleReport",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ReadTagsForMetricDimensions"
+    effect = "Allow"
+    actions = [
+      "ec2:DescribeTags",
+      "ec2:DescribeInstances",
+      "ec2:DescribeRegions",
+      "tag:GetResources",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "grafana_cloudwatch_metrics" {
+  name   = "cloudwatch-metrics"
+  role   = aws_iam_role.grafana.id
+  policy = data.aws_iam_policy_document.grafana_cloudwatch_metrics.json
 }
 
 
