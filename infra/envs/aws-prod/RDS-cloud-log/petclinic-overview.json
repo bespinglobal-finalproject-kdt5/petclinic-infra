@@ -122,7 +122,7 @@
           "statistic": "Average",
           "period": "60",
           "matchExact": true,
-          "dimensions": { "DistributionId": "$distribution_id" },
+          "dimensions": { "DistributionId": "$distribution_id", "Region": "Global" },
           "label": "5xx"
         }
       ],
@@ -308,7 +308,7 @@
           "statistic": "Average",
           "period": "60",
           "matchExact": true,
-          "dimensions": { "DistributionId": "$distribution_id" },
+          "dimensions": { "DistributionId": "$distribution_id", "Region": "Global" },
           "label": "hit"
         }
       ],
@@ -341,6 +341,7 @@
       "id": 7,
       "type": "stat",
       "title": "WAF CountedRequests (최근 1분)",
+      "description": "CloudFront WAF에는 Region 차원이 없다. 관리 규칙 그룹의 Count는 WebACL 합계가 아니라 Rule=ALL 과 RuleGroup 이다.",
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
       "gridPos": { "h": 4, "w": 6, "x": 6, "y": 7 },
       "targets": [
@@ -356,8 +357,38 @@
           "statistic": "Sum",
           "period": "60",
           "matchExact": true,
-          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL", "Region": "CloudFront" },
-          "label": "counted"
+          "dimensions": { "Rule": "ALL", "RuleGroup": "AWSManagedRulesAmazonIpReputationList" },
+          "label": "IpReputation"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/WAFV2",
+          "metricName": "CountedRequests",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "Rule": "ALL", "RuleGroup": "AWSManagedRulesCommonRuleSet" },
+          "label": "Common"
+        },
+        {
+          "refId": "C",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/WAFV2",
+          "metricName": "CountedRequests",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "Rule": "ALL", "RuleGroup": "AWSManagedRulesKnownBadInputsRuleSet" },
+          "label": "KnownBadInputs"
         }
       ],
       "options": {
@@ -502,7 +533,7 @@
           "statistic": "Average",
           "period": "60",
           "matchExact": true,
-          "dimensions": { "DistributionId": "$distribution_id" },
+          "dimensions": { "DistributionId": "$distribution_id", "Region": "Global" },
           "label": "5xx %"
         }
       ],
@@ -552,7 +583,7 @@
           "statistic": "Average",
           "period": "60",
           "matchExact": true,
-          "dimensions": { "DistributionId": "$distribution_id" },
+          "dimensions": { "DistributionId": "$distribution_id", "Region": "Global" },
           "label": "origin"
         }
       ],
@@ -671,7 +702,7 @@
       "id": 15,
       "type": "timeseries",
       "title": "WAF Allowed / Counted / Blocked",
-      "description": "Rule=ALL. Allowed·Counted는 이름을 고정했다. BlockedRequests는 발행만 되고, 규칙이 Count라 건수가 비어 있기 쉽다. 통계는 같은 계열이라 Sum으로 둔다.",
+      "description": "CloudFront WAF는 Region 차원이 없다. Allowed·Blocked는 WebACL 과 Rule=ALL. Counted는 관리 규칙 그룹 세 개의 Rule=ALL, RuleGroup.",
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
       "targets": [
@@ -687,7 +718,7 @@
           "statistic": "Sum",
           "period": "60",
           "matchExact": true,
-          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL", "Region": "CloudFront" },
+          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL" },
           "label": "Allowed"
         },
         {
@@ -702,11 +733,41 @@
           "statistic": "Sum",
           "period": "60",
           "matchExact": true,
-          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL", "Region": "CloudFront" },
-          "label": "Counted"
+          "dimensions": { "Rule": "ALL", "RuleGroup": "AWSManagedRulesAmazonIpReputationList" },
+          "label": "Count IpReputation"
         },
         {
           "refId": "C",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/WAFV2",
+          "metricName": "CountedRequests",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "Rule": "ALL", "RuleGroup": "AWSManagedRulesCommonRuleSet" },
+          "label": "Count Common"
+        },
+        {
+          "refId": "D",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "us-east-1",
+          "namespace": "AWS/WAFV2",
+          "metricName": "CountedRequests",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "Rule": "ALL", "RuleGroup": "AWSManagedRulesKnownBadInputsRuleSet" },
+          "label": "Count KnownBadInputs"
+        },
+        {
+          "refId": "E",
           "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
           "queryMode": "Metrics",
           "metricQueryType": 0,
@@ -717,7 +778,7 @@
           "statistic": "Sum",
           "period": "60",
           "matchExact": true,
-          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL", "Region": "CloudFront" },
+          "dimensions": { "WebACL": "$web_acl", "Rule": "ALL" },
           "label": "Blocked"
         }
       ],
