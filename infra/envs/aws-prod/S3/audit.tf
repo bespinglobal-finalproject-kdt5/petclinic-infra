@@ -1,4 +1,5 @@
 # CloudTrail 전용 버킷. 관리 이벤트와 S3 Write만 넣는다.
+# GetSecretValue를 포함한 Secrets Manager API는 관리 이벤트다. AWS::SecretsManager::Secret은 데이터 이벤트 자원 종류가 아니다.
 # 잠금 모드는 코드에 넣지 않는다. 설명은 Notion에만 둔다.
 
 #################### Account data ####################
