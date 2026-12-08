@@ -1,0 +1,4 @@
+azure_subscription_id = "구독-id"
+resource_group_name   = "FINAL"
+# az ad group show --group "<팀-보안-그룹>" --query id -o tsv
+team_group_object_id = "00000000-0000-0000-0000-000000000000"
