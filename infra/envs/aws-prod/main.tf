@@ -22,7 +22,6 @@ module "seoul_vpc1" {
   build_host_cidr = "${module.seoul_vpc2.build_private_ip}/32"
   # DB 삭제 전에 남길 백업 이름은 운영자가 정한다. 이전 백업과 이름이 겹치면 이 입력만 바꿀 수 있다.
   final_snapshot_identifier   = var.final_snapshot_identifier
-  db_master_password          = var.db_master_password
   restore_snapshot_identifier = var.restore_snapshot_identifier
   postgresql_log_group_name   = module.rds_cloud_log.postgresql_log_group_name
   upgrade_log_group_name      = module.rds_cloud_log.upgrade_log_group_name

@@ -37,10 +37,11 @@ resource "aws_db_instance" "petclinic" {
   instance_class      = "db.t4g.small"
 
   # 최초 데이터베이스와 관리자 계정
-  db_name             = "petclinic"
-  username            = "petclinic"
-  password_wo         = var.db_master_password
-  password_wo_version = 1
+  db_name  = "petclinic"
+  username = "petclinic"
+  # Secrets Manager
+  manage_master_user_password = true
+
 
   # 서울 서비스 VPC의 프라이빗 DB 서브넷에 배치
   port                   = 5432

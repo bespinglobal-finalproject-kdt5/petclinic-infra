@@ -149,3 +149,7 @@ output "web_deploy" { value = local.web_deploy }
 output "grafana_private_ip" { value = module.seoul_vpc2.grafana_private_ip }
 # RDS를 복원한 뒤 접속에 쓸 호스트·포트·DB 이름을 함께 확인한다. 비밀번호는 이 출력에 포함하지 않는다.
 output "db_connection" { value = module.seoul_vpc1.db_connection }
+
+output "db_master_secret_arn" {
+  value = module.seoul_vpc1.db_master_secret_arn
+}
