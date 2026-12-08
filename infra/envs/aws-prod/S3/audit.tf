@@ -1,4 +1,5 @@
-# CloudTrail 전용 버킷. 관리 이벤트, S3 Write, WAS용 Secret 값 조회를 넣는다.
+# CloudTrail 전용 버킷. 관리 이벤트와 S3 Write만 넣는다.
+# GetSecretValue를 포함한 Secrets Manager API는 관리 이벤트다. AWS::SecretsManager::Secret은 데이터 이벤트 자원 종류가 아니다.
 # 잠금 모드는 코드에 넣지 않는다. 설명은 Notion에만 둔다.
 
 #################### Account data ####################
@@ -8,14 +9,12 @@ data "aws_partition" "current" {}       # aws/aws-cn 등 파티션을 읽어 트
 data "aws_region" "current" {}          # 이 모듈이 돌아가는 리전을 읽어 트레일 ARN을 만든다.
 
 locals {
-  audit_tags   = { project = "petclinic", environment = "prod", component = "audit-lock" }        # 감사 잠금 버킷 공통 태그.
-  audit_bucket = "petclinic-prod-audit-cloudtrail-${data.aws_caller_identity.current.account_id}" # 전역 유일을 위해 계정 ID를 붙인 CloudTrail 잠금 버킷 이름. S3 이름은 소문자만 허용한다.
-  mgmt_trail   = "petclinic-prod-management-events"                                               # 콘솔·API 설정 변경 트레일 이름.
-  data_trail   = "petclinic-prod-s3-write-events"                                                 # 이름은 유지한다. 바꾸면 트레일이 교체된다. 선택자에 Secret 조회를 추가했다.
-  # 임의 6자 접미 앞의 하이픈까지 고정한다. 이름이 더 긴 다른 Secret은 제외한다.
-  db_secret_arn_prefix = "arn:${data.aws_partition.current.partition}:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${var.db_secret_name}-"
-  mgmt_trail_arn       = "arn:${data.aws_partition.current.partition}:cloudtrail:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:trail/${local.mgmt_trail}" # 관리 이벤트 트레일 ARN.
-  data_trail_arn       = "arn:${data.aws_partition.current.partition}:cloudtrail:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:trail/${local.data_trail}" # S3 Write 트레일 ARN.
+  audit_tags     = { project = "petclinic", environment = "prod", component = "audit-lock" }                                                                                           # 감사 잠금 버킷 공통 태그.
+  audit_bucket   = "petclinic-prod-audit-cloudtrail-${data.aws_caller_identity.current.account_id}"                                                                                    # 전역 유일을 위해 계정 ID를 붙인 CloudTrail 잠금 버킷 이름. S3 이름은 소문자만 허용한다.
+  mgmt_trail     = "petclinic-prod-management-events"                                                                                                                                  # 콘솔·API 설정 변경 트레일 이름.
+  data_trail     = "petclinic-prod-s3-write-events"                                                                                                                                    # S3 Write 데이터 이벤트 트레일 이름.
+  mgmt_trail_arn = "arn:${data.aws_partition.current.partition}:cloudtrail:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:trail/${local.mgmt_trail}" # 관리 이벤트 트레일 ARN.
+  data_trail_arn = "arn:${data.aws_partition.current.partition}:cloudtrail:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:trail/${local.data_trail}" # S3 Write 트레일 ARN.
 }
 
 #################### CloudTrail bucket ####################
@@ -164,9 +163,9 @@ resource "aws_cloudtrail" "management" {
 }
 
 resource "aws_cloudtrail" "s3_write" {
-  name                          = local.data_trail            # S3 쓰기와 WAS Secret 조회를 같은 접두에 넣는다. 트레일 이름은 유지한다.
+  name                          = local.data_trail            # S3 객체 쓰기 감사 트레일.
   s3_bucket_name                = aws_s3_bucket.audit_lock.id # 같은 잠금 버킷.
-  s3_key_prefix                 = "cloudtrail-data"           # S3 Write와 GetSecretValue 접두.
+  s3_key_prefix                 = "cloudtrail-data"           # S3 Write 접두.
   enable_logging                = true                        # 트레일 기록을 켠다.
   enable_log_file_validation    = true                        # 로그 파일 변조 검증을 켠다.
   include_global_service_events = true                        # 다중 리전 트레일의 필수 옵션. 실제 수집은 아래 Data 선택자로 제한한다.
@@ -190,28 +189,6 @@ resource "aws_cloudtrail" "s3_write" {
     field_selector {
       field           = "resources.ARN"
       not_starts_with = ["${aws_s3_bucket.audit_lock.arn}/"] # 잠금 버킷에 로그를 넣는 이벤트는 제외한다.
-    }
-  }
-
-  # PutSecretValue·UpdateSecret·UpdateSecretVersionStage·DeleteSecret은 관리 이벤트라 위 트레일에 이미 있다.
-  # GetSecretValue만 데이터 이벤트다. Proxy가 이 Secret을 다시 읽을 때도 1건이 남으므로 계정 전체는 받지 않는다.
-  advanced_event_selector {
-    name = "DB secret value reads"
-    field_selector {
-      field  = "eventCategory"
-      equals = ["Data"]
-    }
-    field_selector {
-      field  = "resources.type"
-      equals = ["AWS::SecretsManager::Secret"]
-    }
-    field_selector {
-      field  = "eventName"
-      equals = ["GetSecretValue"]
-    }
-    field_selector {
-      field       = "resources.ARN"
-      starts_with = [local.db_secret_arn_prefix]
     }
   }
 
