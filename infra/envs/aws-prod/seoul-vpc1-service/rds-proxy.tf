@@ -2,7 +2,7 @@ resource "aws_db_proxy" "was" {
   name                   = "db-proxy"
   engine_family          = "POSTGRESQL"
   require_tls            = true
-  debug_logging          = false
+  debug_logging          = true # 클라우드 워치 로그에 쌓이는 디버그 로그
   idle_client_timeout    = 1800
   role_arn               = aws_iam_role.rds_proxy.arn
   vpc_security_group_ids = [aws_security_group.rds_proxy.id]
