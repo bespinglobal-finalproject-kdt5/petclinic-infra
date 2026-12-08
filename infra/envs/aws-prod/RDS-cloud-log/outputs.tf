@@ -32,6 +32,11 @@ output "cloudwatch_metrics" {
   value       = local.cloudwatch_metrics
 }
 
+output "rds_proxy_cloudwatch_metrics" {
+  description = "RDS Proxy db-proxy가 AWS/RDS에 넣는 메트릭. 디멘션은 ProxyName이다."
+  value       = local.rds_proxy_cloudwatch_metrics
+}
+
 output "grafana_datasources_yaml" {
   description = "서울 Grafana가 CloudWatch를 IAM으로 읽게 하는 provisioning YAML."
   value       = file("${path.module}/grafana_datasources.yaml")
@@ -40,4 +45,9 @@ output "grafana_datasources_yaml" {
 output "grafana_cloudwatch_rows" {
   description = "12월 7일 표 8행. Explore에서 이 이름·리전으로 확인한다."
   value       = local.grafana_cloudwatch_rows
+}
+
+output "rds_proxy_grafana_rows" {
+  description = "RDS Proxy 메트릭 5개. Explore에서 ProxyName 디멘션으로 확인한다."
+  value       = local.rds_proxy_grafana_rows
 }

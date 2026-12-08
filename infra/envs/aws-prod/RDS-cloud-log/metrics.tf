@@ -11,4 +11,14 @@ locals {
     FreeStorageSpace         = { statistic = "Average", unit = "Bytes" }        # 남은 스토리지.
     OldestReplicationSlotLag = { statistic = "Maximum", unit = "Bytes" }        # Azure 논리 복제 슬롯이 밀릴 때. DR 조건 ③ 참고값.
   }
+
+  # Proxy 메트릭도 AWS/RDS에 1분마다 들어온다. 인스턴스 메트릭과 달리 디멘션은 ProxyName이다.
+  # 개수 계열은 AWS 문서의 권장 통계가 Sum이다. 빌린 시간만 Average이고 단위는 마이크로초다.
+  rds_proxy_cloudwatch_metrics = {
+    ClientConnections                         = { statistic = "Sum", unit = "Count" }            # WAS가 Proxy에 연 현재 연결.
+    DatabaseConnections                       = { statistic = "Sum", unit = "Count" }            # Proxy가 DB에 연 연결. 유휴 연결을 포함한다.
+    MaxDatabaseConnectionsAllowed             = { statistic = "Sum", unit = "Count" }            # max_connections_percent가 정한 상한.
+    DatabaseConnectionsBorrowLatency          = { statistic = "Average", unit = "Microseconds" } # 연결을 빌리는 시간. SQL 실행 시간이 아니다.
+    DatabaseConnectionsCurrentlyInTransaction = { statistic = "Sum", unit = "Count" }            # 트랜잭션이 열려 있는 DB 연결.
+  }
 }
