@@ -46,7 +46,7 @@ resource "aws_db_instance" "petclinic" {
   port                   = 5432
   db_subnet_group_name   = aws_db_subnet_group.petclinic.name
   vpc_security_group_ids = [aws_security_group.rds.id]
-  publicly_accessible    = true # azure 접근을 위하여
+  publicly_accessible    = false # 구독은 writer 사설 IP로 붙는다. 공인 IP는 두지 않는다.
   multi_az               = true
 
   # gp3 스토리지와 저장 암호화
