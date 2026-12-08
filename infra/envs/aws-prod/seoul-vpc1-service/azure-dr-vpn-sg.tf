@@ -1,4 +1,4 @@
-# 구독 출발지인 Pet-DR-db-1만 RDS 5432를 열기 위해 추가한다. NLB 규칙은 7번 전까지 남긴다.
+# 구독 출발지인 Pet-DR-db-1만 RDS 5432를 연다. NLB에서 오던 5432 규칙은 azure-dr-nlb.tf와 함께 뺐다.
 resource "aws_vpc_security_group_ingress_rule" "rds_from_azure_flexible_server" {
   security_group_id = aws_security_group.rds.id
   cidr_ipv4         = "10.30.0.32/27"

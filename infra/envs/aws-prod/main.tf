@@ -8,12 +8,11 @@ module "rds_cloud_log" {
 }
 
 module "seoul_vpc1" {
-  source                          = "./seoul-vpc1-service"
-  availability_zones              = var.availability_zones
-  environment                     = "prod"
-  azure_dr_static_eip_allocations = var.azure_dr_static_eip_allocations
-  management_peer_id              = module.connectivity.peering_connection_id
-  management_host_cidr            = local.management_host_cidr
+  source               = "./seoul-vpc1-service"
+  availability_zones   = var.availability_zones
+  environment          = "prod"
+  management_peer_id   = module.connectivity.peering_connection_id
+  management_host_cidr = local.management_host_cidr
 
   # Azure에서 들어오는 DB 연결은 이 공인 IP를 사용한다. 아래 connectivity 모듈에도 같은 값을 전달한다.
   azure_dr_nat_public_ip      = var.azure_dr_nat_public_ip
