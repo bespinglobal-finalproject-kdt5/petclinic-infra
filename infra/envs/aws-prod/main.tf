@@ -5,6 +5,8 @@ locals {
 module "rds_cloud_log" {
   source                 = "./RDS-cloud-log"
   db_instance_identifier = "petclinic-db"
+  # Proxy 리소스 이름과 같은 문자열이다. 모듈 출력으로 받으면 로그 그룹 의존과 순환이 된다.
+  db_proxy_name = "db-proxy"
 }
 
 module "seoul_vpc1" {

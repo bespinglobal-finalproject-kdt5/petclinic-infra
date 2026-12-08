@@ -89,6 +89,14 @@
         "current": { "text": "petclinic-db", "value": "petclinic-db" },
         "hide": 2,
         "options": [{ "text": "petclinic-db", "value": "petclinic-db", "selected": true }]
+      },
+      {
+        "name": "proxy",
+        "type": "constant",
+        "query": "db-proxy",
+        "current": { "text": "db-proxy", "value": "db-proxy" },
+        "hide": 2,
+        "options": [{ "text": "db-proxy", "value": "db-proxy", "selected": true }]
       }
     ]
   },
@@ -100,7 +108,7 @@
       "gridPos": { "h": 3, "w": 24, "x": 0, "y": 0 },
       "options": {
         "mode": "markdown",
-        "content": "### PetClinic 운영 요약\n쿼리는 12월 7일 코드 표에서 Grafana가 읽는 항목만 쓴다. CloudFront·WAF 원문 로그는 S3 창고라 이 화면에 없다.\n이름 고정: CloudFront `CacheHitRate`·`5xxErrorRate`, WAF `AllowedRequests`·`CountedRequests`, ALB Target 5xx·`TargetResponseTime`, RDS 8개.\n발행만 되고 이름은 아직 없는 것: `OriginLatency`, WAF `BlockedRequests`. 로그는 `/aws/rds/instance/petclinic-db/postgresql` 과 `/aws/eks/petclinic-prod-eks/cluster` 뿐이다."
+        "content": "### PetClinic 운영 요약\n쿼리는 12월 7일 코드 표에서 Grafana가 읽는 항목만 쓴다. CloudFront·WAF 원문 로그는 S3 창고라 이 화면에 없다.\n이름 고정: CloudFront `CacheHitRate`·`5xxErrorRate`, WAF `AllowedRequests`·`CountedRequests`, ALB Target 5xx·`TargetResponseTime`, RDS 8개, RDS Proxy 5개(`ProxyName=db-proxy`).\n발행만 되고 이름은 아직 없는 것: `OriginLatency`, WAF `BlockedRequests`. 로그는 `/aws/rds/instance/petclinic-db/postgresql` 과 `/aws/eks/petclinic-prod-eks/cluster` 뿐이다."
       }
     },
     {
@@ -1104,11 +1112,206 @@
       }
     },
     {
+      "id": 27,
+      "type": "row",
+      "title": "DB · RDS Proxy db-proxy",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 44 },
+      "panels": []
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Proxy 클라이언트 연결",
+      "description": "ClientConnections. EKS의 WAS가 db-proxy에 연 현재 연결. DB 연결과 따로 증가하는지 본다.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 45 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "ClientConnections",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "ProxyName": "$proxy" },
+          "label": "WAS → Proxy"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "Proxy DB 연결 / 허용 한도",
+      "description": "DatabaseConnections는 Proxy가 DB에 연 연결이고 유휴 연결을 포함한다. MaxDatabaseConnectionsAllowed는 열 수 있는 한도다. 사용률은 현재 ÷ 한도다. 연결 수가 SQL 동시 실행 수는 아니다.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 45 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "DatabaseConnections",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "ProxyName": "$proxy" },
+          "label": "현재 연결"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "MaxDatabaseConnectionsAllowed",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "ProxyName": "$proxy" },
+          "label": "허용 한도"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Proxy 연결 확보 시간",
+      "description": "DatabaseConnectionsBorrowLatency. WAS 요청이 DB 연결을 빌리기까지 걸린 시간. 단위는 마이크로초. SQL 실행 시간과 다르다.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 45 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "DatabaseConnectionsBorrowLatency",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "ProxyName": "$proxy" },
+          "label": "borrow"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "µs",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Proxy 트랜잭션 중 연결",
+      "description": "DatabaseConnectionsCurrentlyInTransaction. Proxy에서 DB로 나간 연결 중 트랜잭션이 진행 중인 수.",
+      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 53 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "ap-northeast-2",
+          "namespace": "AWS/RDS",
+          "metricName": "DatabaseConnectionsCurrentlyInTransaction",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": { "ProxyName": "$proxy" },
+          "label": "in transaction"
+        }
+      ],
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
       "id": 23,
       "type": "row",
       "title": "원인 · Grafana가 읽는 로그 그룹",
       "collapsed": false,
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 44 },
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 60 },
       "panels": []
     },
     {
@@ -1117,7 +1320,7 @@
       "title": "RDS PostgreSQL ERROR / FATAL / duration",
       "description": "S3로 나가는 필터와 같다. 그룹은 /aws/rds/instance/petclinic-db/postgresql.",
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
-      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 45 },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 61 },
       "targets": [
         {
           "refId": "A",
@@ -1137,7 +1340,7 @@
       "title": "RDS pgaudit",
       "description": "같은 postgresql 그룹의 AUDIT 줄. pgaudit.log=ddl,role.",
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 54 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 70 },
       "targets": [
         {
           "refId": "A",
@@ -1157,7 +1360,7 @@
       "title": "EKS 컨트롤 플레인 (api · audit · authenticator)",
       "description": "로그 그룹 /aws/eks/petclinic-prod-eks/cluster. WAS stdout은 이 그룹에 없다.",
       "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
-      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 62 },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 78 },
       "targets": [
         {
           "refId": "A",

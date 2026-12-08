@@ -56,4 +56,44 @@ locals {
       statistic = "Average"
     }
   }
+
+  # 12월 9일 Proxy 표. 위 8행 맵과 속성이 달라 같은 맵에 넣지 않는다.
+  # ProxyName만 지정하면 엔드포인트·타깃별로 쪼개지지 않은 합계를 읽는다.
+  rds_proxy_grafana_rows = {
+    client_connections = {
+      namespace  = "AWS/RDS"
+      metric     = "ClientConnections"
+      region     = "ap-northeast-2"
+      statistic  = "Sum"
+      dimensions = { ProxyName = var.db_proxy_name }
+    }
+    database_connections = {
+      namespace  = "AWS/RDS"
+      metric     = "DatabaseConnections"
+      region     = "ap-northeast-2"
+      statistic  = "Sum"
+      dimensions = { ProxyName = var.db_proxy_name }
+    }
+    max_database_connections_allowed = {
+      namespace  = "AWS/RDS"
+      metric     = "MaxDatabaseConnectionsAllowed"
+      region     = "ap-northeast-2"
+      statistic  = "Sum"
+      dimensions = { ProxyName = var.db_proxy_name }
+    }
+    borrow_latency = {
+      namespace  = "AWS/RDS"
+      metric     = "DatabaseConnectionsBorrowLatency"
+      region     = "ap-northeast-2"
+      statistic  = "Average"
+      dimensions = { ProxyName = var.db_proxy_name }
+    }
+    connections_in_transaction = {
+      namespace  = "AWS/RDS"
+      metric     = "DatabaseConnectionsCurrentlyInTransaction"
+      region     = "ap-northeast-2"
+      statistic  = "Sum"
+      dimensions = { ProxyName = var.db_proxy_name }
+    }
+  }
 }

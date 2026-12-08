@@ -7,3 +7,13 @@ variable "db_instance_identifier" {
     error_message = "DB instance identifier is required."
   }
 }
+
+variable "db_proxy_name" {
+  description = "Grafana가 RDS Proxy 메트릭을 읽을 ProxyName. seoul-vpc1-service/rds-proxy.tf의 aws_db_proxy.was.name과 같아야 한다."
+  type        = string
+  nullable    = false
+  validation {
+    condition     = length(var.db_proxy_name) > 0
+    error_message = "DB proxy name is required."
+  }
+}
