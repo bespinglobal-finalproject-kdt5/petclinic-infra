@@ -50,12 +50,3 @@ resource "aws_vpn_connection_route" "azure_dr" {
   destination_cidr_block = "10.30.0.0/24"
   vpn_connection_id      = aws_vpn_connection.azure_dr[0].id
 }
-
-# DB 서브넷에서 Azure VNet으로 답하게 VGW 경로를 추가한다. 0.0.0.0/0는 넣지 않는다.
-resource "aws_route" "db_to_azure" {
-  count = var.azure_vpn_gateway_public_ip == null ? 0 : 1
-
-  route_table_id         = aws_route_table.service_private.id
-  destination_cidr_block = "10.30.0.0/24"
-  gateway_id             = aws_vpn_gateway.azure_dr[0].id
-}
