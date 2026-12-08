@@ -69,7 +69,7 @@
 
 구독은 Azure `10.30.0.32/27`에서 IPsec으로 RDS writer 사설 IP의 TCP 5432에 붙는다. RDS 보안 그룹 규칙 `rds_from_azure_flexible_server`가 그 서브넷만 허용한다. [규칙](seoul-vpc1-service/azure-dr-vpn-sg.tf) DB 라우트 테이블의 `10.30.0.0/24`는 VGW로 간다. NAT Gateway와 `rds_from_azure_dr_nat`는 남아 있다.
 
-`AWS-Azure` NLB와 만들어 두지 않은 `AWS-Azure-static` 코드는 7번에서 뺐다. apply 전에는 `AWS-Azure`와 `petclinic-nlb-pg-sg`가 AWS에 남아 있다. Multi-AZ로 writer 사설 IP가 바뀌면 구독 host를 새 IP로 바꾼다.
+`AWS-Azure` NLB와 `AWS-Azure-static` 코드는 7번에서 뺐고, apply로 AWS의 `AWS-Azure`도 지웠다. Multi-AZ로 writer 사설 IP가 바뀌면 구독 host를 새 IP로 바꾼다.
 
 EKS 모듈은 AL2023 x86_64 관리형 노드 그룹, EKS 애드온 4개, AWS Load Balancer Controller와 Cluster Autoscaler용 IAM 역할을 관리한다. Angular와 Spring REST 소스는 팀의 애플리케이션 저장소에 있다. [노드 그룹](eks/nodes.tf) · [애드온](eks/addons.tf) · [컨트롤러 IAM](eks/controllers.tf) · [애플리케이션 소스](https://github.com/bespinglobal-finalproject-kdt5/petclinic-eks-app)
 
