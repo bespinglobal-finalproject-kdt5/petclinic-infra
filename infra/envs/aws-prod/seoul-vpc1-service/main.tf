@@ -74,5 +74,16 @@ resource "aws_route_table" "service_private" {
     cidr_block                = var.management_host_cidr
     vpc_peering_connection_id = var.management_peer_id
   }
+
+  # 별도 aws_route와 섞으면 이 테이블이 자기 목록만 남기려고 Azure 줄을 지운다. VPN 주소가 없으면 이 줄만 빠진다.
+  dynamic "route" {
+    for_each = var.azure_vpn_gateway_public_ip == null ? [] : [1]
+
+    content {
+      cidr_block = "10.30.0.0/24"
+      gateway_id = aws_vpn_gateway.azure_dr[0].id
+    }
+  }
+
   tags = merge(local.tags, { component = "network", Name = "${local.name_prefix}-db-rtb" })
 }
