@@ -19,7 +19,7 @@ GitHub Actions는 PR에서 형식 검사, backend 없는 초기화, 구성 검�
 두 실행 루트는 서로의 state를 참조하지 않는다. Azure 스토리지 계정과 컨테이너는 `FINAL`에 Azure DR 워크로드와 별도로 준비하므로 워크로드의 `terraform destroy` 범위에서 제외된다. `FINAL` 리소스 그룹 자체를 삭제하면 저장소도 함께 삭제된다.
 
 - Azure 운영자는 각자 Entra ID로 로그인한다. 관리자는 팀 보안 그룹의 개체 ID를 확인한 뒤 `stpetclinicdrtfstate/blobServices/default/containers/tfstate` 범위에 **Storage Blob Data Contributor**를 부여한다. 이 역할은 state의 읽기·쓰기·삭제와 잠금을 허용한다. 멤버는 그룹에서 관리한다.
-- 입력 파일은 같은 계정의 다른 컨테이너 `tfinputs`에 둔다. Blob 이름은 `petclinic/azure-dr/config/terraform.tfvars.json`이다. 팀 그룹에는 그 컨테이너 범위로 **Storage Blob Data Reader**만 준다. 이 컨테이너와 Blob, Reader 할당만 [Azure bootstrap](bootstrap/azure/README.md)이 관리한다. `envs/azure-dr` destroy로 지워지지 않는다. state 계정과 `tfstate` 컨테이너는 이 루트에서도 만들지 않는다.
+- 입력 파일은 같은 계정의 다른 컨테이너 `tfinputs`에 둔다. Blob 이름은 `petclinic/azure-dr/config/terraform.tfvars`이고, 본문은 배포 담당자 로컬의 `envs/azure-dr/terraform.tfvars`다. 팀 그룹에는 그 컨테이너 범위로 **Storage Blob Data Reader**만 준다. 이 컨테이너와 Blob, Reader 할당만 [Azure bootstrap](bootstrap/azure/README.md)이 관리한다. `envs/azure-dr` destroy로 지워지지 않는다. state 계정과 `tfstate` 컨테이너는 이 루트에서도 만들지 않는다.
 - 저장소는 HTTPS·TLS 1.2 이상을 사용하고 익명 Blob 접근과 공유 키 인증을 차단한다. Blob 버전 관리와 Blob·컨테이너 14일 일시 삭제 복구를 사용한다.
 - Azure를 처음 배포하는 체크아웃은 `terraform -chdir=infra/envs/azure-dr init`으로 연결한다. 기존 로컬 **Azure** state에 배포한 자원이 있다면 동시 작업을 멈추고 원본 백업과 대상 Blob을 확인한 뒤 해당 체크아웃에서 `init -migrate-state`를 실행한다. 대상에 이미 다른 state가 있으면 덮어쓰기 전에 두 state의 관리 리소스를 대조한다.
 

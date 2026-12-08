@@ -11,17 +11,17 @@ resource "azurerm_storage_container" "inputs" {
   container_access_type = "private"
 }
 
-# 포털에 경로가 보이게 빈 JSON을 먼저 둔다. 비밀번호가 든 본문은 Terraform에 넣지 않는다.
-# 배포 담당자가 나중에 같은 Blob 이름으로 실제 terraform.tfvars.json을 올리면 본문은 유지된다.
+# 공동 작업용 입력은 로컬에 있는 Azure DR terraform.tfvars 그대로다. Git에는 올리지 않는다.
+locals {
+  azure_dr_tfvars_file = "${path.module}/../../envs/azure-dr/terraform.tfvars"
+}
+
 resource "azurerm_storage_blob" "azure_dr_tfvars" {
-  name                 = "petclinic/azure-dr/config/terraform.tfvars.json"
+  name                 = "petclinic/azure-dr/config/terraform.tfvars"
   storage_container_id = azurerm_storage_container.inputs.id
   type                 = "Block"
-  source_content       = "{}\n"
-
-  lifecycle {
-    ignore_changes = [source_content, content_md5]
-  }
+  source               = local.azure_dr_tfvars_file
+  content_md5          = filemd5(local.azure_dr_tfvars_file)
 }
 
 # AWS plan 역할의 s3:GetObject와 같다. 이 역할로는 파일을 올리거나 지우지 못한다.
