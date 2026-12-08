@@ -63,21 +63,18 @@ data "aws_ami" "ubuntu_eks_2404" {
   }
 }
 
-locals {
-  ubuntu_node_bootstrap = <<-BOOTSTRAP
-    #!/bin/bash
-    /etc/eks/bootstrap.sh '${aws_eks_cluster.this.name}' \
-      --kubelet-extra-args '--node-labels=eks.amazonaws.com/nodegroup=app-m7i-ubuntu,eks.amazonaws.com/capacityType=ON_DEMAND'
-  BOOTSTRAP
-}
-
 # [추가] Ubuntu 전용 Launch Template. 기존 IMDSv2와 암호화 gp3 설정을 유지한다.
 resource "aws_launch_template" "node_ubuntu" {
   name_prefix = "${var.cluster_name}-ubuntu-node-"
   image_id    = data.aws_ami.ubuntu_eks_2404.id
 
-  # 운영 시작 템플릿의 CRLF를 유지해 줄바꿈만으로 노드가 교체되는 일을 막는다.
-  user_data = base64encode(replace(replace(local.ubuntu_node_bootstrap, "\r\n", "\n"), "\n", "\r\n"))
+  # [추가] 커스텀 AMI에서 기존 EKS 클러스터에 등록하도록 부트스트랩을 실행한다.
+  user_data = base64encode(<<-BOOTSTRAP
+    #!/bin/bash
+    /etc/eks/bootstrap.sh '${aws_eks_cluster.this.name}' \
+      --kubelet-extra-args '--node-labels=eks.amazonaws.com/nodegroup=app-m7i-ubuntu,eks.amazonaws.com/capacityType=ON_DEMAND'
+  BOOTSTRAP
+  )
 
   metadata_options {
     http_endpoint               = "enabled"
