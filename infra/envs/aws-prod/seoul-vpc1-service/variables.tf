@@ -39,6 +39,12 @@ variable "azure_dr_nat_public_ip" {
   type        = string
 }
 
+# Azure VPN Gateway 공인 IP. null이면 VGW를 만들지 않는다. NAT 공인 IP와 다르다.
+variable "azure_vpn_gateway_public_ip" {
+  type    = string
+  default = null
+}
+
 variable "restore_snapshot_identifier" {
   description = "Manual RDS snapshot ARN used only when creating a missing DB during recovery."
   type        = string

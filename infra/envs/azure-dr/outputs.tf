@@ -3,6 +3,11 @@ output "public_ip" {
   value = azurerm_public_ip.public_ip.ip_address
 }
 
+# AWS Customer Gateway에 적는 주소. NAT Public-IP와 다르다.
+output "vpn_gateway_public_ip" {
+  value = azurerm_public_ip.vpn_gateway.ip_address
+}
+
 output "postgres_fqdn" {
   value = azurerm_postgresql_flexible_server.flexible_server.fqdn
 }

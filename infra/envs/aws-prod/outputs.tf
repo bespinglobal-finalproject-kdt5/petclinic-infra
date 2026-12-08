@@ -19,6 +19,11 @@ output "public_subnet_ids" {
   value = module.seoul_vpc1.public_subnet_ids
 }
 
+# Azure Local Network Gateway에 적는 1번 터널 바깥 주소. VPN을 만들기 전에는 null이다.
+output "azure_dr_tunnel1_address" {
+  value = module.seoul_vpc1.azure_dr_tunnel1_address
+}
+
 output "management_subnet_id" {
   description = "Private subnet for the Seoul management host and SSM endpoints."
   value       = module.seoul_vpc2.management_subnet_id

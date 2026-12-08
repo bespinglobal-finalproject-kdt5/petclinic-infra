@@ -39,6 +39,11 @@ output "postgresql_log_group_name" {
   value = var.postgresql_log_group_name
 }
 
+# Azure Local Network Gateway에 적는 1번 터널 바깥 주소. PSK는 여기 출력하지 않는다.
+output "azure_dr_tunnel1_address" {
+  value = try(aws_vpn_connection.azure_dr[0].tunnel1_address, null)
+}
+
 # RDS를 다시 만들면 접속 주소가 달라질 수 있다. 실제 DB에서 호스트·포트·이름을 읽어 배포 설정에 전달한다.
 output "db_connection" {
   value = {
