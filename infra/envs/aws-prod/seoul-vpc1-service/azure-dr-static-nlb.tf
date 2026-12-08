@@ -13,7 +13,7 @@ variable "azure_dr_static_eip_allocations" {
   }
 }
 
-# The original AWS-Azure listener keeps serving traffic during migration.
+# 주소 맵이 비어 있으면 만들지 않는다. 운영 NLB AWS-Azure와 그 보안 그룹은 코드에서 뺐다.
 locals {
   enable_static_dr_nlb = length(var.azure_dr_static_eip_allocations) > 0
 }
@@ -24,7 +24,6 @@ resource "aws_lb" "azure_dr_static" {
   load_balancer_type               = "network"
   internal                         = false
   enable_cross_zone_load_balancing = true
-  security_groups                  = [aws_security_group.azure_dr_nlb.id]
   depends_on                       = [aws_internet_gateway.service]
 
   dynamic "subnet_mapping" {
@@ -66,12 +65,34 @@ resource "aws_lb_listener" "azure_dr_static" {
   }
 }
 
+# 정적 NLB를 켤 때만 writer ENI를 조회한다. 맵이 비어 있으면 AWS를 읽지 않는다.
+data "aws_network_interface" "rds_writer" {
+  count = local.enable_static_dr_nlb ? 1 : 0
+
+  filter {
+    name   = "description"
+    values = ["RDSNetworkInterface"]
+  }
+  filter {
+    name   = "group-id"
+    values = [aws_security_group.rds.id]
+  }
+  filter {
+    name   = "subnet-id"
+    values = local.db_subnet_ids
+  }
+  filter {
+    name   = "availability-zone"
+    values = [aws_db_instance.petclinic.availability_zone]
+  }
+}
+
 resource "aws_lb_target_group_attachment" "static_rds_writer" {
   count             = local.enable_static_dr_nlb ? 1 : 0
   target_group_arn  = aws_lb_target_group.azure_dr_static[0].arn
-  target_id         = data.aws_network_interface.rds_writer.private_ip
+  target_id         = data.aws_network_interface.rds_writer[0].private_ip
   port              = 5432
-  availability_zone = data.aws_network_interface.rds_writer.availability_zone
+  availability_zone = data.aws_network_interface.rds_writer[0].availability_zone
 
   lifecycle { create_before_destroy = true }
 }

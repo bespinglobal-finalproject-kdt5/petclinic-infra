@@ -90,6 +90,6 @@ terraform plan -out=reviewed.tfplan  # 원하는 워크로드 변경이 있을 �
 
 ## Azure DR용 NLB 편입
 
-서울 운영 루트의 `module.seoul_vpc1`이 기존 `AWS-Azure` NLB, TCP 5432 리스너, IP 대상 그룹, 주 RDS 타깃 등록, NLB 보안 그룹, NLB 수신·송신 규칙 및 RDS의 NLB 수신 규칙을 관리한다. [리소스 주소와 연결](envs/aws-prod/seoul-vpc1-service/azure-dr-nlb.tf)
+이 절은 `AWS-Azure` NLB를 state로 들이던 때의 기록이다. 7번에서 `envs/aws-prod/seoul-vpc1-service/azure-dr-nlb.tf`를 지웠다. apply 전에는 state의 NLB, 리스너, 타깃 그룹, `petclinic-nlb-pg-sg`, RDS의 NLB 수신 규칙이 AWS에 남아 있다.
 
 편입 전 state를 복구한다면 ELBv2의 리스너·대상 그룹 ARN과 현재 정상 타깃, EC2의 보안 그룹·규칙 ID를 다시 조회한다. 타깃 등록의 import ID는 `<대상 그룹 ARN>,<사설 IP>,5432,<AZ>`다. 기존 객체를 가리키는 8개 주소의 import 계획에서 생성·변경·삭제 건수를 확인한다.

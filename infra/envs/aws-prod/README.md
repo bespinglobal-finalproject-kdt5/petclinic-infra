@@ -11,7 +11,7 @@
 
 | 하위 모듈 | 관리하는 자원 |
 |---|---|
-| [seoul_vpc1](seoul-vpc1-service/main.tf) | 서울 서비스 VPC, 앱·DB·퍼블릭 서브넷 각 2개, IGW·NAT, 피어링 반환 경로, [Azure DR용 NLB와 보안 규칙](seoul-vpc1-service/azure-dr-nlb.tf), [Multi-AZ RDS PostgreSQL](seoul-vpc1-service/rds-database.tf) |
+| [seoul_vpc1](seoul-vpc1-service/main.tf) | 서울 서비스 VPC, 앱·DB·퍼블릭 서브넷 각 2개, IGW·NAT, 피어링 반환 경로, [Azure DR VPN과 RDS 5432 규칙](seoul-vpc1-service/azure-dr-vpn-sg.tf), [Multi-AZ RDS PostgreSQL](seoul-vpc1-service/rds-database.tf) |
 | [seoul_vpc2](seoul-vpc2-management/main.tf) | 서울 관리 VPC와 두 서브넷, 관리 IGW·NAT, 빌드·관리 EC2, SSM 엔드포인트. [EC2 모듈 연결](seoul-vpc2-management/servers.tf) |
 | [connectivity](connectivity/) | 서울 VPC 간 피어링과 양방향 DNS 해석 옵션, 관리 EC2·EKS·RDS 간 보안 그룹 규칙 |
 | [eks](eks/cluster.tf) | 비공개 EKS 클러스터, 관리형 노드 그룹, EKS 애드온, 관리자 접근 권한, 컨트롤러 IAM 역할 |
@@ -67,9 +67,9 @@
 
 ## Azure DR에서 RDS로 가는 경로
 
-공개 `AWS-Azure` NLB는 서비스 VPC의 두 퍼블릭 서브넷에 걸쳐 있으며 교차 영역 로드 밸런싱을 사용한다. NLB 보안 그룹은 Azure NAT의 고정 IPv4 하나에서 오는 TCP 5432를 허용한다. RDS 보안 그룹은 NLB 보안 그룹에서 오는 같은 포트를 허용한다. 타깃 그룹은 TCP 상태 검사를 사용한다. [NLB와 보안 그룹](seoul-vpc1-service/azure-dr-nlb.tf)
+구독은 Azure `10.30.0.32/27`에서 IPsec으로 RDS writer 사설 IP의 TCP 5432에 붙는다. RDS 보안 그룹 규칙 `rds_from_azure_flexible_server`가 그 서브넷만 허용한다. [규칙](seoul-vpc1-service/azure-dr-vpn-sg.tf) DB 라우트 테이블의 `10.30.0.0/24`는 VGW로 간다. NAT Gateway와 `rds_from_azure_dr_nat`는 남아 있다.
 
-NLB는 RDS 사설 IP를 등록한다. Terraform은 plan 시 주 DB의 AZ, DB 서브넷, 전용 보안 그룹을 기준으로 RDS 네트워크 인터페이스를 조회한다. RDS 장애 조치 후에는 `terraform plan`에서 등록 대상 변경을 확인하고 적용한 뒤 NLB 타깃의 `healthy` 상태와 Azure 쪽 접속을 확인한다. 장애 조치 자체가 Terraform 실행을 시작하지는 않는다.
+`AWS-Azure` NLB 코드는 7번에서 뺐다. apply 전에는 그 NLB와 `petclinic-nlb-pg-sg`가 AWS에 남아 있다. 주소 맵이 비어 있는 `AWS-Azure-static`은 만들지 않는다. Multi-AZ로 writer 사설 IP가 바뀌면 구독 host를 새 IP로 바꾼다. NLB 타깃을 다시 등록하는 단계는 없다.
 
 EKS 모듈은 AL2023 x86_64 관리형 노드 그룹, EKS 애드온 4개, AWS Load Balancer Controller와 Cluster Autoscaler용 IAM 역할을 관리한다. Angular와 Spring REST 소스는 팀의 애플리케이션 저장소에 있다. [노드 그룹](eks/nodes.tf) · [애드온](eks/addons.tf) · [컨트롤러 IAM](eks/controllers.tf) · [애플리케이션 소스](https://github.com/bespinglobal-finalproject-kdt5/petclinic-eks-app)
 
