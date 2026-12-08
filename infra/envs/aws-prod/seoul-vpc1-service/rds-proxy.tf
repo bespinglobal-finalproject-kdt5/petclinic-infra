@@ -13,7 +13,7 @@ resource "aws_db_proxy" "was" {
     # [변경] WAS가 Proxy에 접속할 때 IAM 토큰을 요구한다.
     iam_auth = "REQUIRED"
     # [변경] Proxy가 PostgreSQL에 로그인할 때는 WAS 전용 Secret을 사용한다.
-    secret_arn = data.aws_secretsmanager_secret.was_proxy_app.arn
+    secret_arn = aws_secretsmanager_secret.was_proxy_app.arn
   }
 
   depends_on = [aws_iam_role_policy.rds_proxy_secret]

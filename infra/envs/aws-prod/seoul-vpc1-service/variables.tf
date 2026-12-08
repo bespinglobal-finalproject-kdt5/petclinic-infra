@@ -62,3 +62,9 @@ variable "final_snapshot_identifier" { type = string }
 
 # 기존 RDS 수신 규칙에 사용할 빌드 EC2 한 대의 사설 주소다.
 variable "build_host_cidr" { type = string }
+
+variable "was_proxy_secret_name" {
+  description = "DB 담당자가 WAS 전용 PostgreSQL 자격증명을 등록할 Secret 이름"
+  type        = string
+  nullable    = false
+}

@@ -170,6 +170,13 @@ locals {
         },
       ]
       PetClinicTerraformPlanReadExtras3 = [
+        # Secret 생성 전에도 이 역할을 만들 수 있도록 이름 경로와 AWS의 6자리 접미사만 지정한다.
+        {
+          Sid      = "ReadWasProxySecretMetadata"
+          Effect   = "Allow"
+          Action   = ["secretsmanager:DescribeSecret", "secretsmanager:GetResourcePolicy"]
+          Resource = "arn:aws:secretsmanager:${var.aws_region}:${var.aws_account_id}:secret:petclinic/${var.environment}/db/app-??????"
+        },
         # Terraform은 기존 SSM 항목을 읽을 때 메타데이터도 조회한다. 이 API는 경로별 ARN을 지원하지 않는다.
         {
           Sid      = "DescribeDeploymentParameterMetadata"
