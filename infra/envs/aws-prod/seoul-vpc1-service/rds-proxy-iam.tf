@@ -11,7 +11,8 @@ resource "aws_secretsmanager_secret" "was_proxy_app" {
 }
 
 resource "aws_iam_role" "rds_proxy" {
-  name = "rds-proxy-role"
+  # 팀원 plan 역할이 생성 후에도 이 역할과 인라인 정책을 조회할 수 있는 이름을 사용한다.
+  name = "${local.name_prefix}-rds-proxy"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
