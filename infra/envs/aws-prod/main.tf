@@ -1,5 +1,6 @@
 locals {
-  management_host_cidr = "${module.seoul_vpc2.management_private_ip}/32"
+  management_host_cidr  = "${module.seoul_vpc2.management_private_ip}/32"
+  was_proxy_secret_name = "petclinic/${var.environment}/db/app" # Secret 리소스 이름과 CloudTrail 조회 필터가 같은 문자열을 쓴다.
 }
 
 module "rds_cloud_log" {
@@ -10,7 +11,7 @@ module "rds_cloud_log" {
 }
 
 module "seoul_vpc1" {
-  was_proxy_secret_name = "petclinic/${var.environment}/db/app"
+  was_proxy_secret_name = local.was_proxy_secret_name
   source                = "./seoul-vpc1-service"
   availability_zones    = var.availability_zones
   environment           = "prod"
@@ -80,6 +81,7 @@ module "audit" {
   eks_log_group_name = module.eks.cluster_log_group_name   # EKS api·audit·authenticator 로그 그룹.
   grafana_role_name  = module.seoul_vpc2.grafana_role_name # 관리 VPC Grafana EC2 역할.
   rds_log_group_name = module.rds_cloud_log.postgresql_log_group_name
+  db_secret_name     = local.was_proxy_secret_name # GetSecretValue만 cloudtrail-data/ 에 남긴다.
 }
 
 module "connectivity" {

@@ -9,6 +9,12 @@ variable "rds_log_group_name" {
   default     = "/aws/rds/instance/petclinic-db/postgresql"                   # 인스턴스 이름이 petclinic-db일 때의 그룹 이름.
 }
 
+variable "db_secret_name" {
+  type        = string
+  description = "값 조회를 CloudTrail 데이터 이벤트로 남길 Secrets Manager 이름. seoul-vpc1-service의 was_proxy_app과 같아야 한다."
+  nullable    = false
+}
+
 variable "grafana_role_name" {
   type        = string                                                                                     # 문자열로 받는다.
   description = "관리 VPC Grafana EC2(petclinic-prod-grafana) 인스턴스 역할 이름. CloudWatch Logs 조회 권한을 이 역할에 붙인다." # 루트가 seoul-vpc2 역할 이름을 넘긴다.
