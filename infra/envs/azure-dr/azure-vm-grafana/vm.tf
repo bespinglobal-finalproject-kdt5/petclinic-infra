@@ -80,7 +80,8 @@ resource "azurerm_linux_virtual_machine" "this" { # Grafana를 올릴 Ubuntu VM
     azurerm_network_interface.this.id, # 이 VM이 쓰는 NIC (사설+공인)
   ]
 
-  custom_data = base64encode(local.cloudinit) # cloud-init(user_data). 바꾸면 VM 교체(ForceNew)
+  # Azure custom_data로 cloud-init 설정을 전달한다. Azure user_data와는 별개 속성이며 여기서는 사용하지 않는다.
+  custom_data = base64encode(local.cloudinit) # AzureRM provider는 이 값 변경을 VM 교체로 처리한다.
 
   # 첫 부팅 스크립트의 줄바꿈·내용 차이만으로 운영 Grafana와 디스크를 교체하지 않는다.
   # 새 VM을 만들 때는 위 스크립트를 사용하지만, 기존 VM의 설정 갱신은 담당자가 별도로 진행해야 한다.

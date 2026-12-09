@@ -29,15 +29,14 @@ resource "azurerm_network_security_group" "vm" {
 
   # 현재 Application Gateway가 VM의 80번 포트로 요청한다. 이 규칙이 없으면 apply가 기존 허용 경로를 지운다.
   security_rule {
-    name                   = "allow-web-from-appgw"
-    priority               = 110
-    direction              = "Inbound"
-    access                 = "Allow"
-    protocol               = "Tcp"
-    source_port_range      = "*"
-    destination_port_range = "80"
-    # 게이트웨이 전용 네트워크는 콘솔에서 관리한다. VM은 담당자가 지정한 출발지 대역만 허용한다.
-    source_address_prefix      = var.appgw_subnet_cidr
+    name                       = "allow-web-from-appgw"
+    priority                   = 110
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "80"
+    source_address_prefix      = azurerm_subnet.appgw.address_prefixes[0]
     destination_address_prefix = "*"
   }
 }

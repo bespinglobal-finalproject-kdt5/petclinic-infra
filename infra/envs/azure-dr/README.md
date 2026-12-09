@@ -2,7 +2,7 @@
 
 `infra/envs/azure-dr/`는 Korea Central DR Terraform 루트다. 기존 리소스 그룹 `FINAL`을 data로 읽고 VNet·사설 Flexible Server·DR 서비스 VM·Grafana VM을 관리한다. AWS는 별도 [AWS 운영 환경](../aws-prod/README.md) 루트와 state를 사용한다.
 
-2026-12-09 확인한 `Pet-DR-appgw` Application Gateway 본체와 전용 서브넷·보안그룹·공인 IP·서브넷과 보안그룹 연결은 **Azure 콘솔에서 관리한다.** 본체는 원래 이 state 밖에 있었으며, 주변 네트워크 네 자원도 실제 자원을 유지한 채 `terraform state rm`으로 관리 기록만 제외했다. 이 코드에서는 게이트웨이 전용 네트워크를 생성하지 않는다. [운영 토폴로지](../../../docs/architecture/production-topology.md)는 코드와 실제 운영 범위를 함께 확인해서 읽는다.
+2026-12-09 기준 **`Pet-DR-appgw` Application Gateway 본체·리스너·백엔드·헬스체크 프로브·라우팅은 Azure 콘솔에서 관리한다.** 전용 서브넷·공인 IP·보안그룹·서브넷과 보안그룹 연결은 [appgw-network.tf](appgw-network.tf)에서 Terraform으로 관리한다. 잠시 state에서 제외했던 네 자원은 기존 Azure ID로 다시 import했다. 본체는 import하거나 코드에 추가하지 않았다. [운영 토폴로지](../../../docs/architecture/production-topology.md)는 코드와 실제 운영 범위를 함께 확인해서 읽는다.
 
 구독 ID, 노트북 IP, SSH 공개키, DB 비밀번호는 `terraform.tfvars`에만 둔다. 예시는 [terraform.tfvars.example](terraform.tfvars.example)다. `*.tfvars`는 Git에 올리지 않는다.
 
@@ -24,18 +24,18 @@
 
 | 대상 | 변경 전 plan에서 하려던 일 | 수정 후 |
 |---|---|---|
-| Application Gateway 주변 자원 | state에는 있지만 코드에 없는 네 자원을 삭제 | 콘솔 관리로 전환해 state에서 네 기록만 제외. 생성 코드는 추가하지 않음 |
+| Application Gateway 주변 자원 | state에는 있지만 코드에 없는 네 자원을 삭제 | 같은 Terraform 주소로 네 선언을 복구하고 기존 자원을 import해 유지 |
 | 서비스 VM 크기 | `Standard_D4s_v5`에서 `Standard_B2s`로 축소 | `vm_size` 기본값을 실제 크기로 설정. 다른 환경은 tfvars로 지정 가능 |
 | 서비스 VM 관리 ID | 기존 시스템 할당 관리 ID 제거 | `identity { type = "SystemAssigned" }`를 선언해 유지 |
 | 서비스 VM 사설 IP | 고정 할당에서 동적으로 변경 | `vm_private_ip` 기본값 `10.30.0.4`로 고정. 기존 게이트웨이 백엔드 주소 유지 |
-| 서비스 VM의 80번 허용 규칙 | 기존 게이트웨이의 웹 요청 허용을 제거 | 콘솔의 서브넷 대역을 `appgw_subnet_cidr` 입력값으로 받아 기존 규칙 유지 |
+| 서비스 VM의 80번 허용 규칙 | 기존 게이트웨이의 웹 요청 허용을 제거 | `azurerm_subnet.appgw.address_prefixes[0]`을 읽어 기존 규칙 유지 |
 | Grafana VM과 권한 | 첫 부팅 설정 차이로 VM과 역할 할당 2개 교체 | `custom_data`만 `ignore_changes`로 지정. 다른 VM 속성은 계속 비교 |
 
-`vm_size`, `vm_private_ip`, `appgw_subnet_cidr`는 현재 운영값을 기본값으로 사용하므로 기존 공유 `terraform.tfvars.json`은 수정하지 않아도 된다. 다른 환경에서 `vm_private_ip`를 바꿀 때는 콘솔의 Application Gateway 백엔드 주소도 함께 맞춘다. 게이트웨이 서브넷 대역을 바꾸면 `appgw_subnet_cidr`도 바꾼다. 이 값은 VM의 허용 규칙에만 사용하며 서브넷 자체를 만들거나 조회하지 않는다.
+`vm_size`, `vm_private_ip`는 현재 운영값을 기본값으로 사용하므로 기존 공유 `terraform.tfvars.json`은 수정하지 않아도 된다. `appgw_subnet_cidr` 입력은 제거했다. Terraform이 관리하는 서브넷의 대역을 VM 보안그룹에서 직접 참조하므로 같은 대역을 두 곳에 적을 필요가 없다. 다른 환경에서 `vm_private_ip`를 바꿀 때는 콘솔의 Application Gateway 백엔드 주소도 함께 맞춘다.
 
-### 게이트웨이 주변 자원을 콘솔 관리로 전환한 내역
+### 게이트웨이 주변 네트워크 관리 기록 복구
 
-실제 Azure 리소스를 지우지 않고 다음 네 주소만 기존 Blob state에서 제외했다. 실행 전 state 백업과 `-dry-run`으로 대상을 확인했고, 실행 후 state serial은 29에서 30이 됐다. 다른 자원 기록과 outputs는 동일함을 비교했다.
+2026-12-09에 다음 네 기록을 state에서 제외하면서 serial 29 → 30이 됐다. 이후 **본체만 콘솔 관리하고 주변 네트워크는 Terraform으로 관리한다는 최종 요청**에 따라 네 선언을 복구하고 실제 Azure ID로 하나씩 `terraform import`했다. serial은 30 → 34가 됐고 lineage는 유지됐다. 오래된 state 전체를 덮어쓰지 않았다.
 
 ```text
 azurerm_subnet.appgw
@@ -44,9 +44,26 @@ azurerm_network_security_group.appgw
 azurerm_subnet_network_security_group_association.appgw
 ```
 
-실행 후 Azure API로 `Pet-DR-public-1`과 보안그룹 연결, `Pet-DR-appgw-nsg`, 게이트웨이에 연결된 `Pet-DR-appgw-pip`가 그대로 존재함을 확인했다. **이 전환은 이미 실행했다. PR을 병합할 때 state 제거 명령을 반복할 필요는 없다.** 이전 PR 커밋 `bb7131a`에는 이 네 자원을 생성하는 코드가 있으므로, state 제외 후에는 해당 이전 커밋을 적용하지 않는다. 최신 PR 코드를 사용한다.
+**import는 이미 있는 자원과 Terraform 코드를 연결하는 작업이다.** 이번에는 실제 서브넷·공인 IP·보안그룹을 새로 만들거나 삭제하지 않았다. 네 관리 기록이 추가됐으며, outputs는 동일하다. import 과정에서 로그인 정보를 나타내는 data source의 ID와 Grafana VM의 `termination_notification` 상태 표현도 provider에 의해 갱신됐다. 이 갱신은 Azure VM 설정을 변경하는 apply가 아니다. 이후 전체 plan에서도 변경 0개를 확인했다.
 
-새 환경에서는 Terraform으로 VNet·VM을 준비하고, 담당자가 게이트웨이 전용 서브넷·공인 IP·보안그룹·본체를 콘솔에서 별도로 구성해야 한다. 이 코드만으로 그 부분까지 재구축하지 않는다. **state 제외는 자원 삭제 방지 장치가 아니다.** 상위 VNet은 계속 Terraform 관리 대상이므로, 향후 전체 destroy 때는 콘솔 자원과 VNet의 연결 관계를 먼저 검토해야 한다.
+**복구는 이미 완료했으므로 팀원이 import를 반복할 필요는 없다.** PR #146은 닫힌 상태로 유지하며 후속 코드는 `fix/azure-dr-preserve-running-resources` 브랜치에 있다. 현재 main `38c427f`에는 네 선언이 없으므로 이 state에 기존 main을 그대로 apply하지 않는다. 검토·병합 시에는 최신 plan을 다시 확인한다.
+
+새 환경에서는 Terraform으로 주변 네트워크까지 준비한 뒤 담당자가 본체·리스너·백엔드·프로브를 콘솔에서 연결한다. **전체 destroy 전에는 콘솔의 Application Gateway를 먼저 정리하거나 의존 관계를 해소해야 한다.** 본체가 사용하는 서브넷·공인 IP를 Terraform이 지우려 하면 Azure에서 사용 중인 자원으로 거부할 수 있다. 본체가 state 밖에 있다는 사실은 주변 네트워크의 삭제까지 보장하지 않는다.
+
+### Grafana의 custom_data와 user_data 구분
+
+**이 코드가 사용하는 것은 Azure `custom_data`다.** `local.cloudinit`에 작성한 설치 설정을 Base64로 인코딩해 VM 생성 시 전달하고 cloud-init이 처리한다. Azure `user_data`는 VM 내부에서 IMDS로 조회할 수 있는 별도 데이터 항목이며 VM을 정지하지 않고 갱신할 수 있다. 값을 바꾸는 것만으로 Grafana 설치 명령이 자동 재실행되는 기능은 아니다. 기존 주석의 `cloud-init(user_data)` 표현은 잘못되어 수정했다. [Microsoft custom data 설명](https://learn.microsoft.com/en-us/azure/virtual-machines/custom-data) · [Microsoft user data 설명](https://learn.microsoft.com/en-us/azure/virtual-machines/user-data)
+
+```hcl
+custom_data = base64encode(local.cloudinit)
+
+# 기존 Grafana를 첫 부팅 입력 차이만으로 교체하지 않는다.
+lifecycle {
+  ignore_changes = [custom_data]
+}
+```
+
+AzureRM의 이번 실제 plan에서 VM 교체를 유발한 속성은 `custom_data`였다. Azure `user_data`를 무시하거나 두 속성을 서로 바꾸는 수정이 아니다.
 
 Grafana의 교체 원인은 기존 state의 첫 부팅 스크립트와 현재 코드 사이의 Windows/Linux 줄바꿈 차이, 데이터소스 내용 차이였다. state의 초기 설정에는 현재 템플릿에 없는 Prometheus·Loki 데이터소스 내용도 있었다. 이것은 최초 설치 입력값의 비교이며 **현재 VM 디스크에 저장된 설정까지 조사한 결과는 아니다.**
 
@@ -58,11 +75,11 @@ Grafana의 교체 원인은 기존 state의 첫 부팅 스크립트와 현재 �
 
 - state 제외 전 main `38c427f`: 추가 3개·변경 3개·삭제 7개. 추가·삭제에는 Grafana VM과 역할 할당 2개의 교체가 포함된다.
 - state 제외 후 같은 main `38c427f`: 추가 3개·변경 3개·삭제 3개. 네트워크 네 자원의 삭제는 없어졌지만 VM 설정 변경과 Grafana 교체는 남는다.
-- 수정 후: **추가 0개·변경 0개·삭제 0개**, `plan -detailed-exitcode` 종료 코드 0.
+- 네트워크 네 자원을 재import한 state serial 34 + 최신 작업 브랜치: **추가 0개·변경 0개·삭제 0개**, `plan -detailed-exitcode` 종료 코드 0.
 - `terraform fmt -check -recursive infra`, Azure `terraform validate` 통과.
-- 운영 자원의 `apply`·`destroy`는 실행하지 않았다. 위 네 자원에 한해 `terraform state rm`은 실행했으며, 원문 JSON 직접 편집이나 state import·이동은 하지 않았다. plan은 Azure provider 자동 등록을 끈 환경(`ARM_RESOURCE_PROVIDER_REGISTRATIONS=none`)에서 수행했다.
+- 운영 자원의 `apply`·`destroy`는 실행하지 않았다. 위 네 자원의 state 제외 후 재import까지 완료했으며, state 원문 직접 편집이나 과거 state 전체 복원은 하지 않았다. plan은 Azure provider 자동 등록을 끈 환경(`ARM_RESOURCE_PROVIDER_REGISTRATIONS=none`)에서 수행했다.
 
-state 제외 전후의 전체 변경 목록과 코드 수정 이유는 [이슈 #147](https://github.com/bespinglobal-finalproject-kdt5/petclinic-infra/issues/147)에 기록했다. state에서 네 기록을 제외해도 기존 main에는 VM 변경과 Grafana 교체 계획이 남으므로, state 정리만으로 기존 main을 그대로 apply해도 된다는 뜻은 아니다.
+state 제외·복구 내역과 전체 변경 목록, 코드 수정 이유는 [이슈 #147](https://github.com/bespinglobal-finalproject-kdt5/petclinic-infra/issues/147)에 기록했다. 현재 main에는 네트워크 선언 누락, VM 변경과 Grafana 교체 문제가 남아 있다. 이번 검증은 수정 브랜치 기준이며 main 적용 승인으로 해석하지 않는다.
 
 이는 확인 시점과 해당 입력값 기준의 결과다. 운영 자원이나 코드가 바뀌면 apply 전에 다시 plan을 확인한다. Application Gateway 본체와 VM 내부의 실제 서비스 동작은 이 plan 결과만으로 검증되지 않는다.
 
