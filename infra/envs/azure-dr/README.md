@@ -46,7 +46,7 @@ azurerm_subnet_network_security_group_association.appgw
 
 **import는 이미 있는 자원과 Terraform 코드를 연결하는 작업이다.** 이번에는 실제 서브넷·공인 IP·보안그룹을 새로 만들거나 삭제하지 않았다. 네 관리 기록이 추가됐으며, outputs는 동일하다. import 과정에서 로그인 정보를 나타내는 data source의 ID와 Grafana VM의 `termination_notification` 상태 표현도 provider에 의해 갱신됐다. 이 갱신은 Azure VM 설정을 변경하는 apply가 아니다. 이후 전체 plan에서도 변경 0개를 확인했다.
 
-**복구는 이미 완료했으므로 팀원이 import를 반복할 필요는 없다.** PR #146은 닫힌 상태로 유지하며 후속 코드는 `fix/azure-dr-preserve-running-resources` 브랜치에 있다. 현재 main `38c427f`에는 네 선언이 없으므로 이 state에 기존 main을 그대로 apply하지 않는다. 검토·병합 시에는 최신 plan을 다시 확인한다.
+**복구는 이미 완료했으므로 팀원이 import를 반복할 필요는 없다.** PR #146은 닫힌 상태로 유지한다. 최종 코드는 `fix/azure-dr-preserve-running-resources` 브랜치에서 별도 PR로 검토한다. 현재 main `38c427f`에는 네 선언이 없으므로 이 state에 기존 main을 그대로 apply하지 않는다. 검토·병합 시에는 최신 plan을 다시 확인한다.
 
 새 환경에서는 Terraform으로 주변 네트워크까지 준비한 뒤 담당자가 본체·리스너·백엔드·프로브를 콘솔에서 연결한다. **전체 destroy 전에는 콘솔의 Application Gateway를 먼저 정리하거나 의존 관계를 해소해야 한다.** 본체가 사용하는 서브넷·공인 IP를 Terraform이 지우려 하면 Azure에서 사용 중인 자원으로 거부할 수 있다. 본체가 state 밖에 있다는 사실은 주변 네트워크의 삭제까지 보장하지 않는다.
 
@@ -64,6 +64,15 @@ lifecycle {
 ```
 
 AzureRM의 이번 실제 plan에서 VM 교체를 유발한 속성은 `custom_data`였다. Azure `user_data`를 무시하거나 두 속성을 서로 바꾸는 수정이 아니다.
+
+같은 코드에서 이 `lifecycle` 블록만 임시로 빼고 실제 Azure plan을 비교했다. 검증 후 코드는 복원했으며 apply하지 않았다.
+
+| 비교 조건 | 추가 | 변경 | 삭제 | 의미 |
+|---|---:|---:|---:|---|
+| `ignore_changes = [custom_data]` 유지 | 0 | 0 | 0 | 기존 Grafana와 역할 할당 유지 |
+| 위 설정만 제거 | 3 | 0 | 3 | Grafana VM과 역할 할당 2개를 삭제한 뒤 다시 생성 |
+
+제거한 경우 VM의 교체 사유는 `custom_data`, 역할 할당의 교체 사유는 VM 신원인 `principal_id`였다. Application Gateway 때문에 필요한 설정이 아니라 **현재 Grafana를 교체하지 않고 유지하기 위한 선택**이다.
 
 Grafana의 교체 원인은 기존 state의 첫 부팅 스크립트와 현재 코드 사이의 Windows/Linux 줄바꿈 차이, 데이터소스 내용 차이였다. state의 초기 설정에는 현재 템플릿에 없는 Prometheus·Loki 데이터소스 내용도 있었다. 이것은 최초 설치 입력값의 비교이며 **현재 VM 디스크에 저장된 설정까지 조사한 결과는 아니다.**
 
