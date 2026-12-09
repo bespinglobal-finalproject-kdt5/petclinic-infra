@@ -62,6 +62,8 @@ Grafana의 교체 원인은 기존 state의 첫 부팅 스크립트와 현재 �
 - `terraform fmt -check -recursive infra`, Azure `terraform validate` 통과.
 - 운영 자원의 `apply`·`destroy`는 실행하지 않았다. 위 네 자원에 한해 `terraform state rm`은 실행했으며, 원문 JSON 직접 편집이나 state import·이동은 하지 않았다. plan은 Azure provider 자동 등록을 끈 환경(`ARM_RESOURCE_PROVIDER_REGISTRATIONS=none`)에서 수행했다.
 
+state 제외 전후의 전체 변경 목록과 코드 수정 이유는 [이슈 #147](https://github.com/bespinglobal-finalproject-kdt5/petclinic-infra/issues/147)에 기록했다. state에서 네 기록을 제외해도 기존 main에는 VM 변경과 Grafana 교체 계획이 남으므로, state 정리만으로 기존 main을 그대로 apply해도 된다는 뜻은 아니다.
+
 이는 확인 시점과 해당 입력값 기준의 결과다. 운영 자원이나 코드가 바뀌면 apply 전에 다시 plan을 확인한다. Application Gateway 본체와 VM 내부의 실제 서비스 동작은 이 plan 결과만으로 검증되지 않는다.
 
 ### PR에서 검증하는 항목
