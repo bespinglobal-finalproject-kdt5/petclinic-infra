@@ -1,11 +1,11 @@
 # PetClinic 운영 토폴로지 해설
 
-[한 장 PNG](current-topology.drawio.png) · [편집용 draw.io](current-topology.drawio) · [README의 경로별 요청 표](../../README.md#사용자가-사이트를-열면)
+[도면 크게 보기](current-topology.drawio.png) · [draw.io 편집 원본](current-topology.drawio) · [저장소 안내](../../README.md)
 
-2026년 12월 1일 기준 `main`의 인프라 코드와 AWS 운영 배포를 대조했다. Azure 영역은 저장소가 정의하는 DR 실습 구성이다.
+2026년 12월 9일 기준 Terraform 코드에서 웹 요청, DB 연결, Azure DR 경로를 따라간 도면이다. 실선은 코드가 지정하는 경로이고, 점선은 EKS의 WAS가 RDS Proxy로 전환할 때 사용하는 경로다. 하단 VPN 화살표는 Azure PostgreSQL이 서울 RDS에 연결을 시작하는 방향을 표시한다.
 
-1. **화면 요청**은 CloudFront 기본 동작을 따른다. 확장자가 없는 화면 경로는 Function이 `/index.html`로 바꾼다. S3 버킷은 비공개이고 CloudFront가 OAC로 요청에 서명한다. [기본 동작과 원본](../../infra/envs/aws-prod/cloudfront/cloudfront.tf) · [Function](../../infra/envs/aws-prod/cloudfront/spa-rewrite.tf)
-2. **API 요청**은 정확히 `/petclinic/api`이거나 그 하위 경로일 때 서울 VPC Origin을 사용한다. 내부 ALB는 Kubernetes Gateway가 소유한다. ALB가 바뀌면 다음 Terraform 실행에서 Gateway 태그로 새 ARN을 찾는다. 복구 시 CloudFront 연결도 갱신해야 한다. [내부 ALB 조회 조건](../../infra/envs/aws-prod/cloudfront/data.tf) · [교체 절차](../../infra/envs/aws-prod/README.md#새-계정-준비와-내부-alb-교체)
-3. **운영자 접근**에는 관리 VPC와 서비스 VPC 사이의 피어링을 사용한다. 관리 EC2가 EKS 관리 API와 RDS에 접근하는 규칙과 애플리케이션이 RDS에 접근하는 규칙을 별도로 정의한다. [접근 규칙](../../infra/envs/aws-prod/connectivity/security-groups.tf)
-4. **Azure에서 서울 DB로 여는 연결**은 12월 1일 기록에서 Azure NAT의 고정 송신 주소가 AWS 공개 NLB로 들어가고, NLB의 TCP 5432 대상이 RDS 주 인스턴스의 사설 IP였다. 7번에서 그 NLB 파일을 뺐고 apply로 AWS의 NLB도 지웠다. 구독 host는 이미 writer 사설 IP다. [Azure 서브넷·NAT](../../infra/envs/azure-dr/network.tf) · [RDS 5432 규칙](../../infra/envs/aws-prod/seoul-vpc1-service/azure-dr-vpn-sg.tf)
-5. **인프라 변경**은 배포 담당자가 대상 환경에서 직접 plan을 실행해 확인한다. 운영 워크로드와 계정 초기 설정은 별도 state 키를 사용한다. [계정 초기 설정](../../infra/bootstrap/aws/README.md) · [state 운영 절차](../../infra/STATE.md)
+1. **웹 화면** — 브라우저가 Route 53에서 서비스 주소를 조회하면 CloudFront가 HTTPS 요청을 받는다. 화면 경로는 CloudFront Function이 처리하고, 웹 파일은 CloudFront가 OAC로 서명해 비공개 S3 버킷에서 읽는다. [경로별 원본](../../infra/envs/aws-prod/cloudfront/cloudfront.tf) · [화면 경로 처리](../../infra/envs/aws-prod/cloudfront/spa-rewrite.tf)
+2. **진료 API** — CloudFront는 API 요청을 내부 ALB로 보내고 EKS의 WAS가 처리한다. Kubernetes 배포용 SSM 항목인 `db/host`에는 RDS 인스턴스 주소가 기록된다. Proxy로 전환하려면 WAS가 Proxy 주소에 IAM 토큰과 TLS로 접속해야 하고, Proxy가 DB에 로그인할 수 있도록 DB 담당자가 Secret에 실제 계정 정보를 등록해야 한다. [DB 주소 출력](../../infra/envs/aws-prod/outputs.tf) · [배포용 SSM](../../infra/envs/aws-prod/kubernetes-parameters.tf) · [Proxy 인증](../../infra/envs/aws-prod/seoul-vpc1-service/rds-proxy.tf)
+3. **운영 접속** — 관리 VPC에 빌드·관리·Grafana EC2를 둔다. 관리 EC2에서 서비스 VPC의 사설 EKS API와 DB에 접근할 때는 피어링 경로와 보안 그룹 규칙을 함께 사용한다. [두 VPC 연결](../../infra/envs/aws-prod/connectivity/)
+4. **DR 연결** — Azure DB 서브넷에서 서울 서비스망으로 향하는 트래픽은 Azure VPN Gateway를 거친다. AWS 측에서는 Azure 게이트웨이의 공인 IP를 입력하면 사이트 간 VPN을 구성한다. 복구를 검증하려면 담당자가 터널 연결, DB 복제 진행, Azure에서 읽을 수 있는 최근 진료 기록을 차례로 확인해야 한다. [Azure DB 라우팅](../../infra/envs/azure-dr/db-route.tf) · [Azure VPN 연결](../../infra/envs/azure-dr/vpn.tf) · [AWS VPN 연결](../../infra/envs/aws-prod/seoul-vpc1-service/azure-dr-vpn.tf)
+5. **Terraform 관리 기록** — 서울 서비스는 S3에, Azure DR은 Azure Blob에 각자의 state를 저장한다. 서울 S3에 접근하기 어려운 상황에도 Azure 담당자가 DR 구성의 관리 기록을 읽을 수 있게 한 구조다. [AWS backend](../../infra/envs/aws-prod/backend.tf) · [Azure backend](../../infra/envs/azure-dr/backend.tf)
