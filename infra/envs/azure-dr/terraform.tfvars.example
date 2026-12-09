@@ -6,6 +6,8 @@ vm_admin_username        = "azureuser"
 # 현재 운영값과 같으면 생략 가능하다. 변경 시 Application Gateway 백엔드 주소도 함께 확인한다.
 vm_size                  = "Standard_D4s_v5"
 vm_private_ip            = "10.30.0.4"
+# 콘솔에서 만든 게이트웨이 서브넷 대역. VM의 웹 접근 허용에만 사용한다.
+appgw_subnet_cidr         = "10.30.0.64/27"
 vm_ssh_public_key        = "ssh-ed25519 AAAA 여기에-공개키"
 db_administrator_login   = "petclinic"
 db_administrator_password = "대소문자-숫자-기호-포함"
