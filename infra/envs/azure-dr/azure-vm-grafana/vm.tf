@@ -82,6 +82,13 @@ resource "azurerm_linux_virtual_machine" "this" { # Grafana를 올릴 Ubuntu VM
 
   custom_data = base64encode(local.cloudinit) # cloud-init(user_data). 바꾸면 VM 교체(ForceNew)
 
+  # 첫 부팅 스크립트의 줄바꿈·내용 차이만으로 운영 Grafana와 디스크를 교체하지 않는다.
+  # 새 VM을 만들 때는 위 스크립트를 사용하지만, 기존 VM의 설정 갱신은 담당자가 별도로 진행해야 한다.
+  # 크기·디스크·네트워크 등 다른 속성은 계속 plan에서 비교한다.
+  lifecycle {
+    ignore_changes = [custom_data]
+  }
+
   identity {
     type = "SystemAssigned" # Grafana 컨테이너가 IMDS 로 Azure Monitor·LAW 를 읽음. 앱 등록 비밀 없음
   }
