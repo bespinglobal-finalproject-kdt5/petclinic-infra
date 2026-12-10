@@ -39,5 +39,5 @@ output "viewer_certificate_arn" {
   value = aws_acm_certificate_validation.viewer.certificate_arn
 }
 output "waf_rule_metrics" {
-  value = { for rule in aws_wafv2_web_acl.edge.rule : rule.name => one(rule.visibility_config).metric_name }
+  value = { for name in keys(local.monitored_waf_groups) : "AWS-${name}" => "AWS-${name}" }
 }
