@@ -1,0 +1,34 @@
+variable "alarm_slack_channel" {
+  description = "워크스페이스를 승인한 환경만 Slack 채널을 연결한다."
+  type        = object({ workspace_id = string, channel_id = string })
+  default     = null
+}
+# Slack은 알림만 받는다. 채널에서 AWS 명령을 실행할 권한을 열지 않는다.
+resource "aws_iam_role" "slack" {
+  count = var.alarm_slack_channel == null ? 0 : 1
+  name  = "petclinic-${var.environment}-alarm-channel"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Principal = { Service = "chatbot.amazonaws.com" }, Action = "sts:AssumeRole" }]
+  })
+}
+
+resource "aws_iam_policy" "notification_only" {
+  count = var.alarm_slack_channel == null ? 0 : 1
+  name  = "petclinic-${var.environment}-alarm-channel-deny-commands"
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Deny", Action = "*", Resource = "*" }]
+  })
+}
+
+resource "aws_chatbot_slack_channel_configuration" "alerts" {
+  count                       = var.alarm_slack_channel == null ? 0 : 1
+  configuration_name          = "petclinic-${var.environment}-alerts"
+  slack_team_id               = var.alarm_slack_channel.workspace_id
+  slack_channel_id            = var.alarm_slack_channel.channel_id
+  iam_role_arn                = aws_iam_role.slack[0].arn
+  guardrail_policy_arns       = [aws_iam_policy.notification_only[0].arn]
+  sns_topic_arns              = [aws_sns_topic.alerts["seoul"].arn, aws_sns_topic.alerts["use1"].arn]
+  user_authorization_required = true
+}
