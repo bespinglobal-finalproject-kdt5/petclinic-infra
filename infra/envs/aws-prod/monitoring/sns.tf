@@ -1,9 +1,10 @@
 # CloudWatch 경보와 알림을 받는 SNS 주제는 같은 리전에 있어야 한다.
 # 두 리전에서 같은 규칙을 사용하므로 리전별로 주제와 정책을 한 쌍씩 만든다.
 resource "aws_sns_topic" "alerts" {
-  for_each = var.regions
-  region   = each.value
-  name     = "petclinic-${var.environment}-alerts-${each.key}"
+  for_each          = var.regions
+  region            = each.value
+  name              = "petclinic-${var.environment}-alerts-${each.key}"
+  kms_master_key_id = aws_kms_key.alerts[each.key].arn
 
   tags = {
     Project     = "petclinic"
