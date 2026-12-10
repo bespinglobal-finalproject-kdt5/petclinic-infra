@@ -220,3 +220,13 @@ variable "external_checks" {
     error_message = "web 또는 api 키, 슬래시로 시작하는 경로, 1~255자의 고유 문구가 필요합니다."
   }
 }
+
+variable "alarm_min_healthy_targets" {
+  description = "활성 ALB 대상 그룹에서 유지해야 할 최소 정상 대상 수. PROD는 HPA 최소 파드 수와 맞춘다."
+  type        = number
+  default     = 1
+  validation {
+    condition     = var.alarm_min_healthy_targets >= 1 && floor(var.alarm_min_healthy_targets) == var.alarm_min_healthy_targets
+    error_message = "정상 대상 최소 개수는 1 이상의 정수여야 합니다."
+  }
+}

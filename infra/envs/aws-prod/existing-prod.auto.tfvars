@@ -20,3 +20,6 @@ alarm_active_target_tag = "petclinic/petclinic-internal:petclinic-petclinic-inte
 
 # 운영 HTML 앞부분에서 확인한 문구다. API는 별도 준비가 끝날 때 같은 맵에 추가한다.
 external_checks = { web = { path = "/petclinic/", marker = "SpringPetclinicAngular" } }
+
+# Kubernetes main의 활성 WAS HPA 최소 2개와 맞춘다.
+alarm_min_healthy_targets = 2
