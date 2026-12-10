@@ -230,3 +230,9 @@ variable "alarm_min_healthy_targets" {
     error_message = "정상 대상 최소 개수는 1 이상의 정수여야 합니다."
   }
 }
+
+variable "api_external_check_ready" {
+  description = "새 API가 포함된 WAS를 배포하고 외부 응답을 확인한 뒤에만 true로 지정한다."
+  type        = bool
+  default     = false
+}

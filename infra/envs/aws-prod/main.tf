@@ -107,7 +107,7 @@ module "monitoring" {
   cluster_name              = module.eks.cluster_name
   tunnel1_ip                = module.seoul_vpc1.azure_dr_tunnel1_address
   vpn_enabled               = var.azure_vpn_gateway_public_ip != null
-  external_checks           = var.external_checks
+  external_checks           = { for name, check in var.external_checks : name => check if name != "api" || var.api_external_check_ready }
   domain                    = var.domain
   nat_ids                   = { service = module.seoul_vpc1.nat_gateway_id, management = module.seoul_vpc2.nat_gateway_id }
   cert_arns                 = { use1 = module.cloudfront.viewer_certificate_arn, seoul = module.cloudfront.alb_certificate_arn }
