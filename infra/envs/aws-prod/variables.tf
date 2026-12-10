@@ -210,3 +210,13 @@ variable "alarm_active_target_tag" {
   type        = string
   default     = null
 }
+
+variable "external_checks" {
+  description = "외부에서 개인정보 없이 확인할 공개 경로와 정상 문구. API는 DB가 실패하면 비정상 응답을 주는 경로만 추가한다."
+  type        = map(object({ path = string, marker = string }))
+  default     = {}
+  validation {
+    condition     = alltrue([for k, v in var.external_checks : contains(["web", "api"], k) && startswith(v.path, "/") && length(trimspace(v.marker)) > 0 && length(v.marker) <= 255])
+    error_message = "web 또는 api 키, 슬래시로 시작하는 경로, 1~255자의 고유 문구가 필요합니다."
+  }
+}

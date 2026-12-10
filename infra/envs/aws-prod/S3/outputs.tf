@@ -28,3 +28,10 @@ output "cw_archive_bucket_id" {
 output "existing_log_split_group_names" {
   value = setintersection(data.aws_cloudwatch_log_groups.log_split.log_group_names, [local.log_split_group_name])
 }
+
+output "split_function_name" {
+  value = aws_lambda_function.eks_split.function_name
+}
+output "firehose_names" {
+  value = { eks = aws_kinesis_firehose_delivery_stream.eks.name, rds = aws_kinesis_firehose_delivery_stream.rds.name, eks_audit = aws_kinesis_firehose_delivery_stream.eks_audit.name, pgaudit = aws_kinesis_firehose_delivery_stream.pgaudit.name }
+}
