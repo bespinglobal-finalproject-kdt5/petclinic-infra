@@ -1,0 +1,16 @@
+# 기존 관제 compose와 같은 네트워크에서만 수집한다. 호스트 포트는 열지 않는다.
+services:
+  host-metrics:
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.filesystem
+    volumes:
+      - /:/host:ro,rslave
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
