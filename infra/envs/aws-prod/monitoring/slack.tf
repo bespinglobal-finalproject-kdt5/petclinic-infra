@@ -21,11 +21,19 @@ resource "aws_iam_role_policy" "slack_notifications" {
   role  = aws_iam_role.slack[0].id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["cloudwatch:Describe*", "cloudwatch:Get*", "cloudwatch:List*"]
-      Resource = "*"
-    }]
+    Statement = [
+      {
+        # 이 지표 조회 API들은 개별 자원 ARN으로 권한을 제한할 수 없다.
+        Effect   = "Allow"
+        Action   = ["cloudwatch:GetMetricData", "cloudwatch:GetMetricStatistics", "cloudwatch:GetMetricWidgetImage", "cloudwatch:ListMetrics"]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["cloudwatch:DescribeAlarms", "cloudwatch:DescribeAlarmHistory", "cloudwatch:ListTagsForResource"]
+        Resource = [for region in values(var.regions) : "arn:aws:cloudwatch:${region}:${var.account_id}:alarm:petclinic-${var.environment}-*"]
+      }
+    ]
   })
 }
 
