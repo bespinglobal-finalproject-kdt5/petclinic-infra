@@ -21,6 +21,22 @@ AWS 장애 후 Azure로 전환했는데 보호자 조회가 실패하면, 접속
 
 현재 계정의 `Storage Blob Data Contributor`는 `tfstate` 컨테이너에 부여돼 있다. 실제 입력 경로는 **`tfstate/petclinic/azure-dr/terraform.tfvars.json`**이며 다운로드와 JSON 검증에 성공했다. 최초에 `tfinputs`라는 다른 컨테이너를 조회해 받은 거부 오류는 실제 파일의 읽기 불가를 의미하지 않았다. 권한이나 Blob 파일은 변경하지 않았다.
 
+## Grafana에서 지금 보는 것과 앞으로 볼 것
+
+Grafana는 로그를 저장하는 창고가 아니라 Log Analytics와 Azure Monitor의 값을 읽어 보여주는 화면이다. 아래는 **저장소에 정의된 대시보드** 기준이다. 실행 중인 Grafana의 화면·수동 추가 패널까지 이번에 확인한 것은 아니다.
+
+| 대상 | 현재 수집 또는 코드 상태 | Grafana에서 확인하는 목적 |
+|---|---|---|
+| DB CPU 사용률 | 기존 `Azure DR PostgreSQL` 대시보드의 `cpu_percent` 패널. 로그가 아닌 Azure Monitor 메트릭 | 보호자 조회가 느릴 때 DB 과부하인지 확인 |
+| DB 오류·교착 상태 | 기존 `ERROR · FATAL · deadlock` 패널이 `PGSQLServerLogs` 조회 | 진료 조회·등록이 실패하거나 서로의 작업을 기다리는 원인 확인 |
+| 1초 이상 SQL | 기존 `1초 이상 duration` 패널. 서버에 1,000ms 기준이 설정됨 | 어떤 DB 작업이 오래 걸리는지 확인 |
+| Blob 읽기·쓰기·삭제 | Log Analytics에 수집 중. 기존 대시보드에 전용 패널 없음 | state·tfvars 접근 추적 |
+| AppGateway·VPN | 이번 PR에서 로그 전송 설정 추가 | 요청 실패 위치·터널 끊김 원인 확인 |
+| 서비스 VM 운영체제 | 이번 PR에서 Agent·DCR 추가 | 메모리 부족 종료나 시스템 오류 확인 |
+| WEB·WAS | 이번 PR에서 수신 규칙 준비. 배포 담당자의 stdout/stderr → Syslog 연결 필요 | 웹 서버 오류·WAS DB 연결 실패 확인 |
+
+기존 Grafana의 Azure Monitor 데이터 소스와 읽기 권한은 같은 Log Analytics를 대상으로 한다. 향후 같은 저장소의 새 테이블을 Explore에서 조회하거나 패널로 만들 수 있다. **이번 PR은 새 대시보드 패널을 만들지 않는다.** 새 로그가 저장됐다고 기존 DB 대시보드에 자동으로 새 패널이 생기지는 않는다. Grafana 프로그램 자체의 오류 로그 수집, Grafana VM의 Agent 설치도 이번 범위가 아니다.
+
 ## 2. 무엇이 왜 바뀌나
 
 ### 2-1. Application Gateway 본체는 콘솔 관리 유지
