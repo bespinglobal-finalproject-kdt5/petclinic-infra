@@ -12,3 +12,6 @@ db_administrator_password = "대소문자-숫자-기호-포함"
 # AWS VPN을 만든 뒤에만 채운다. 비우면 VPN Gateway만 만든다.
 # aws_tunnel1_address = "AWS-1번-터널-공인-IP"
 # vpn_shared_key      = "AWS가-발급한-PSK"
+
+# 기존 콘솔 관리 AppGateway의 로그만 연결한다. 새 환경에서 아직 만들지 않았다면 null로 둔다.
+log_application_gateway_name = "Pet-DR-appgw"

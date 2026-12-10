@@ -3,6 +3,13 @@ variable "azure_subscription_id" {
   description = "az account show --query id -o tsv 로 확인한 구독. tfvars 에만 둔다."
 }
 
+variable "log_application_gateway_name" {
+  type        = string
+  default     = "Pet-DR-appgw"
+  nullable    = true
+  description = "접속 로그를 수집할 콘솔 관리 Application Gateway 이름. 새 환경에서 아직 만들지 않았다면 null로 둔다. 본체를 Terraform으로 만들거나 import하지 않는다."
+}
+
 # 포털에 이미 있는 리소스 그룹. Terraform 이 이 그룹을 새로 만들지 않는다.
 variable "resource_group_name" {
   type    = string

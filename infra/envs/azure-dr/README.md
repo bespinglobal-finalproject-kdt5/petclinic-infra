@@ -108,3 +108,7 @@ terraform -chdir=infra/envs/azure-dr plan
 ```
 
 [CI 정의](../../../.github/workflows/terraform-check.yml) · [서울 RDS 정의](../aws-prod/seoul-vpc1-service/rds-database.tf) · [대역 예약 근거](../../NETWORK.md) · [환경별 state](../../STATE.md) · [공통 태그](../../TAGS.md)
+
+## Azure DR 로그 수집 추가
+
+AppGateway·VPN 로그와 서비스 VM의 수집기는 [로그 수집 가이드](../../../docs/azure-dr-log-collection.md)를 따른다. 기존 DB 로그 저장소를 함께 사용한다. WEB·WAS 로그는 배포 담당자가 컨테이너 출력을 Syslog로 연결해야 수집되며, Terraform 적용만으로 컨테이너 설정이 바뀌지는 않는다. 복제 지연 검사와 Slack 경보는 후속 단계다.
