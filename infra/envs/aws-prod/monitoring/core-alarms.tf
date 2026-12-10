@@ -26,11 +26,11 @@ locals {
   target_dims = { LoadBalancer = var.alb_suffix, TargetGroup = try(data.aws_lb_target_group.active[0].arn_suffix, null) }
   core_rules = {
     edge-5xx             = { region = "use1", namespace = "AWS/CloudFront", metric = "5xxErrorRate", dims = local.edge_dims, stat = "Average", op = "GreaterThanThreshold", threshold = 3, period = 60, periods = 2, missing = "missing", description = "웹 또는 API 서버 오류 증가. CloudFront 요청량과 경로별 상태를 확인하세요." }
-    edge-function-errors = { region = "use1", namespace = "AWS/CloudFront", metric = "FunctionExecutionErrors", dims = { FunctionName = var.spa_function_name, Region = "Global" }, stat = "Sum", op = "GreaterThanThreshold", threshold = 0, period = 60, periods = 1, missing = "notBreaching", description = "화면 경로 처리 함수 실행 실패. 하위 주소 직접 접속과 함수 배포 이력을 확인하세요." }
+    edge-function-errors = { region = "use1", namespace = "AWS/CloudFront", metric = "FunctionExecutionErrors", dims = { DistributionId = var.distribution_id, FunctionName = var.spa_function_name, Region = "Global" }, stat = "Sum", op = "GreaterThanThreshold", threshold = 0, period = 60, periods = 1, missing = "notBreaching", description = "화면 경로 처리 함수 실행 실패. 하위 주소 직접 접속과 함수 배포 이력을 확인하세요." }
     grafana-ec2          = { region = "seoul", namespace = "AWS/EC2", metric = "StatusCheckFailed", dims = { InstanceId = var.grafana_id }, stat = "Maximum", op = "GreaterThanOrEqualToThreshold", threshold = 1, period = 60, periods = 2, missing = "missing", description = "관제 서버 EC2 검사 실패. AWS에서 상태를 확인하고 진료 웹도 별도로 확인하세요." }
   }
   alb_rules = {
-    alb-healthy-warning  = { region = "seoul", namespace = "AWS/ApplicationELB", metric = "HealthyHostCount", dims = local.target_dims, stat = "Minimum", op = "LessThanThreshold", threshold = 2, period = 60, periods = 2, missing = "missing", description = "현재 요청을 받는 WAS 대상이 2개 미만입니다. 파드 준비 상태를 확인하세요." }
+    alb-healthy-warning  = { region = "seoul", namespace = "AWS/ApplicationELB", metric = "HealthyHostCount", dims = local.target_dims, stat = "Minimum", op = "LessThanThreshold", threshold = var.alarm_min_healthy_targets, period = 60, periods = 2, missing = "missing", description = "현재 요청을 받는 WAS 대상이 ${var.alarm_min_healthy_targets}개 미만입니다. 파드 준비 상태와 활성 HTTPRoute를 확인하세요." }
     alb-healthy-critical = { region = "seoul", namespace = "AWS/ApplicationELB", metric = "HealthyHostCount", dims = local.target_dims, stat = "Minimum", op = "LessThanThreshold", threshold = 1, period = 60, periods = 1, missing = "missing", description = "활성 그룹 정상 대상 없음. 외부 API와 HTTPRoute 가중치를 확인하세요." }
     alb-5xx              = { region = "seoul", namespace = "AWS/ApplicationELB", metric = "HTTPCode_ELB_5XX_Count", dims = { LoadBalancer = var.alb_suffix }, stat = "Sum", op = "GreaterThanThreshold", threshold = 0, period = 60, periods = 1, missing = "notBreaching", description = "ALB 자체 응답 오류. WAS가 반환한 오류와 구분하세요." }
   }
@@ -63,4 +63,14 @@ resource "aws_cloudwatch_metric_alarm" "service" {
   treat_missing_data  = each.value.missing
   alarm_actions       = [aws_sns_topic.alerts[each.value.region].arn]
   ok_actions          = [aws_sns_topic.alerts[each.value.region].arn]
+}
+
+variable "alarm_min_healthy_targets" {
+  description = "활성 ALB 대상 그룹에서 유지해야 할 최소 정상 대상 수. PROD는 HPA 최소 파드 수와 맞춘다."
+  type        = number
+  default     = 1
+  validation {
+    condition     = var.alarm_min_healthy_targets >= 1 && floor(var.alarm_min_healthy_targets) == var.alarm_min_healthy_targets
+    error_message = "정상 대상 최소 개수는 1 이상의 정수여야 합니다."
+  }
 }

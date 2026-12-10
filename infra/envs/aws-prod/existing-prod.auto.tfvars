@@ -17,3 +17,6 @@ alarm_slack_channel = { workspace_id = "T8RKS1QE9", channel_id = "C8R0338V7" }
 
 # 운영 리스너에서 가중치 100인 대상이다. 배포 색상 전환 시 감시 대상도 갱신한다.
 alarm_active_target_tag = "petclinic/petclinic-internal:petclinic-petclinic-internal:HTTPRoute-petclinic-was-blue:http"
+
+# Kubernetes main의 활성 WAS HPA 최소 2개와 맞춘다. 다른 환경은 자체 기준을 지정한다.
+alarm_min_healthy_targets = 2

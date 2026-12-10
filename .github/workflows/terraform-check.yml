@@ -2,7 +2,8 @@ name: Terraform CI
 
 on:
   pull_request:
-    branches: [main]
+    # 단계별 PR도 이전 단계 브랜치를 대상으로 검사한다. PROD 접근이나 apply는 하지 않는다.
+    branches: [main, "feat/prod-monitoring-sns", "feat/monitoring-**"]
 
 permissions:
   contents: read

@@ -95,20 +95,21 @@ module "connectivity" {
 
 # 서울의 관제 서버가 멈춰도 CloudFront 경보를 별도 리전에서 전달할 수 있게 한다.
 module "monitoring" {
-  alarm_slack_channel     = var.alarm_slack_channel
-  alarm_active_target_tag = var.alarm_active_target_tag
-  distribution_id         = module.cloudfront.cloudfront_distribution_id
-  edge_enabled            = var.cloudfront_enabled
-  spa_function_name       = module.cloudfront.spa_function_name
-  grafana_id              = module.seoul_vpc2.grafana_instance_id
-  db_id                   = module.seoul_vpc1.db_identifier
-  alb_suffix              = module.cloudfront.alb_suffix
-  cluster_name            = module.eks.cluster_name
-  tunnel1_ip              = module.seoul_vpc1.azure_dr_tunnel1_address
-  vpn_enabled             = var.azure_vpn_gateway_public_ip != null
-  source                  = "./monitoring"
-  environment             = var.environment
-  account_id              = var.aws_account_id
+  alarm_min_healthy_targets = var.alarm_min_healthy_targets
+  alarm_slack_channel       = var.alarm_slack_channel
+  alarm_active_target_tag   = var.alarm_active_target_tag
+  distribution_id           = module.cloudfront.cloudfront_distribution_id
+  edge_enabled              = var.cloudfront_enabled
+  spa_function_name         = module.cloudfront.spa_function_name
+  grafana_id                = module.seoul_vpc2.grafana_instance_id
+  db_id                     = module.seoul_vpc1.db_identifier
+  alb_suffix                = module.cloudfront.alb_suffix
+  cluster_name              = module.eks.cluster_name
+  tunnel1_ip                = module.seoul_vpc1.azure_dr_tunnel1_address
+  vpn_enabled               = var.azure_vpn_gateway_public_ip != null
+  source                    = "./monitoring"
+  environment               = var.environment
+  account_id                = var.aws_account_id
   regions = {
     seoul = var.aws_region
     use1  = local.cloudfront_certificate_region
