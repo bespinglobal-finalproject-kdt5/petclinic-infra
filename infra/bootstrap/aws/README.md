@@ -27,6 +27,13 @@
 
 ### 팀원이 같은 PROD state로 plan을 실행하는 방법
 
+#### 관리자·복제 Secret 추가 시 적용 순서
+
+서비스의 `petclinic/prod/db/admin`·`petclinic/prod/db/azure-replication`을 생성하기 전에, 배포 담당자가 기존 bootstrap 입력과 `petclinic/bootstrap/terraform.tfstate`를 사용해 먼저 bootstrap plan을 검토·적용한다. `policies.tf`의 `ReadWasProxySecretMetadata`는 app·관리자·복제 항목의 `DescribeSecret`·`GetResourcePolicy`만 허용하며, `GetSecretValue`는 추가하지 않는다.
+
+그다음 서비스 state에서 Secret 생성 계획을 검토·적용하고, 팀원용 `petclinic-team-terraform-plan` 역할로 전체 서비스 plan을 다시 실행해 신규 항목의 refresh가 성공하는지 확인한다. 관리자 개인 프로필의 plan 성공은 팀원 역할의 권한 검증을 대신하지 않는다. 기존 항목은 `describe-secret`·`get-resource-policy`로 먼저 점검할 수 있지만, 아직 생성하지 않은 이름은 bootstrap 정책 검토나 IAM 시뮬레이션 후 생성 이후에 실제 조회를 검증한다. 다른 자원의 `AccessDenied`가 남으면 전체 plan 성공으로 보고하지 않는다.
+
+
 계정 운영자는 bootstrap 입력 `team_plan_user_arns`에 해당 계정에서 승인한 사용자의 ARN을 명시한다. 역할은 `sts:AssumeRole`로 전환한다. 팀원용 역할에는 AWS 관리형 `ViewOnlyAccess`와 [서비스별 조회 정책](policies.tf)이 붙는다. S3에서는 서비스 state를 읽고 그 state의 `.tflock` 파일에 한해 쓰고 지울 수 있다. state 읽기는 그 안의 민감한 값에도 접근을 허용한다. 팀원 개인에게 이미 부여된 관리자 권한은 별도로 관리한다.
 
 팀원은 자신의 AWS CLI 설정에 다음 프로필을 추가한다. `source_profile`에 개인 PROD 로그인 프로필 이름을 넣는다.
