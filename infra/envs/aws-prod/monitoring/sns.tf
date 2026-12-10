@@ -30,7 +30,7 @@ resource "aws_sns_topic_policy" "alerts" {
       Resource  = aws_sns_topic.alerts[each.key].arn
       Condition = {
         StringEquals = { "aws:SourceAccount" = var.account_id }
-        ArnLike      = { "aws:SourceArn" = "arn:aws:cloudwatch:${each.value}:${var.account_id}:alarm:*" }
+        ArnLike      = { "aws:SourceArn" = "arn:aws:cloudwatch:${each.value}:${var.account_id}:alarm:petclinic-${var.environment}-*" }
       }
     }]
   })

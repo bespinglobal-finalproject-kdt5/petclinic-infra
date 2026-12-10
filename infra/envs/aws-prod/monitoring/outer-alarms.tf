@@ -51,13 +51,13 @@ locals {
   } }
 }
 
-# 저장 성공 건수를 확률로 해석하지 않는다. 로그가 들어온 5분 구간에서만 적재 중단을 의심한다.
+# 정상 버퍼 대기를 바로 장애로 판단하지 않는다. 입력이 이어지는 두 번의 15분 구간에서 저장 성공이 없으면 확인한다.
 resource "aws_cloudwatch_metric_alarm" "firehose" {
   for_each            = var.streams
   alarm_name          = "petclinic-${var.environment}-firehose-${each.key}"
-  alarm_description   = "로그 입력이 있지만 5분 구간 S3 저장 성공이 없습니다. 버퍼 시간과 마지막 객체 시각도 확인하세요."
+  alarm_description   = "로그 유입이 있는 15분 구간 두 번 연속 S3 저장 성공이 없습니다. 버퍼·권한·마지막 S3 객체와 DataFreshness를 확인하세요."
   comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = 1
+  evaluation_periods  = 2
   threshold           = 0
   treat_missing_data  = "missing"
   alarm_actions       = [aws_sns_topic.alerts["seoul"].arn]
@@ -76,9 +76,28 @@ resource "aws_cloudwatch_metric_alarm" "firehose" {
         namespace   = "AWS/Firehose"
         metric_name = metric_query.value
         stat        = "Sum"
-        period      = 300
+        period      = 900
         dimensions  = { DeliveryStreamName = each.value }
       }
     }
   }
+}
+
+# 입력량이 줄어도 대기 중인 레코드가 오래 남는 상황을 성공 건수 검사와 함께 본다.
+# 지표 자체가 없으면 무조건 정상/장애로 단정하지 않고 수집·입력 상태를 확인한다.
+resource "aws_cloudwatch_metric_alarm" "firehose_freshness" {
+  for_each            = var.streams
+  alarm_name          = "petclinic-${var.environment}-firehose-${each.key}-freshness"
+  alarm_description   = "가장 오래 대기한 로그가 15분을 넘는 상태가 3분 지속됩니다. Firehose 오류와 S3 마지막 도착 시각을 확인하세요."
+  namespace           = "AWS/Firehose"
+  metric_name         = "DeliveryToS3.DataFreshness"
+  dimensions          = { DeliveryStreamName = each.value }
+  statistic           = "Maximum"
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 900
+  period              = 60
+  evaluation_periods  = 3
+  treat_missing_data  = "missing"
+  alarm_actions       = [aws_sns_topic.alerts["seoul"].arn]
+  ok_actions          = [aws_sns_topic.alerts["seoul"].arn]
 }

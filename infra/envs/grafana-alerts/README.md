@@ -17,3 +17,22 @@ terraform plan -lock-timeout=2m
 ### Grafana 호스트 디스크 수집 준비
 
 `collector/compose.host-metrics.yml`은 노드 exporter를 기존 관제 Compose 네트워크에 추가하는 파일이다. `collector/prometheus-job.yml`의 job 하나를 기존 Prometheus의 scrape_configs에 병합한다. 운영 담당자가 실제 Compose 구성과 함께 검토해서 반영하고 Prometheus 설정을 다시 읽힌다. 기존 파일 전체를 예시로 덮지 않는다. 적용 후 Explore에서 `node_filesystem_avail_bytes{job="petclinic-grafana-host",mountpoint="/"}`를 조회한다. 신규 Grafana용 state와 Slack Webhook 준비 전에는 AWS 서비스 경보만 독립적으로 검토할 수 있다.
+
+## 수집 확인 후 필요한 규칙만 켜기
+
+처음에는 `enabled_rule_names = []`이므로 규칙 그룹을 만들지 않는다. 폴더와 Slack 수신처는 별도로 생성 대상이며, AWS 서비스 plan만 실행하면 이 Grafana 폴더의 자원은 적용되지 않는다.
+
+1. Kubernetes 담당자가 활성 Deployment·HPA와 kube-state-metrics 수집을 확인한다.
+2. 관제 담당자가 Grafana Explore에서 `main.tf`의 해당 PromQL을 실행한다. 실제 파드·노드 라벨이 맞고 숫자가 나오는지 확인한다. 빈 결과는 0이 아니다.
+3. 확인한 규칙만 개인 입력 파일에 지정한다. 예를 들어 파드 지표만 준비됐다면 다음처럼 지정한다.
+
+```hcl
+enabled_rule_names = ["was-ready", "was-restarts"]
+# 연결 풀·노드·Grafana 디스크는 각 수집 준비 후에 이름을 추가한다.
+```
+
+4. Grafana 전용 plan에서 선택한 규칙과 별도 수신처만 생성되는지 확인한 뒤 담당자가 적용한다. 이번 PR 작업에서는 적용하지 않았다.
+
+**가용 수 계산 전 → 후:** `현재 가용 수 < 2`에서 `Deployment가 원하는 수 - 실제 가용 수 > 0`으로 바꿨다. HPA가 3개를 요구하는데 2개만 살아 있는 상황도 감지한다. 배포 중 일시적인 감소는 2분 대기 후 경보로 평가한다. Blue/Green 전환 때 감시할 이름은 함께 갱신해야 한다.
+
+**연결 풀:** namespace와 활성 Deployment에 속한 파드만 선택한다. 수집기에 namespace·pod 라벨이 없다면 규칙을 먼저 켜지 말고 Alloy/Prometheus에서 라벨을 준비한다. 이번 PR이 exporter 설치나 Alloy 전체 설정까지 자동 반영하는 것은 아니다.

@@ -24,3 +24,6 @@ external_checks = {
   web = { path = "/petclinic/", marker = "SpringPetclinicAngular" }
   api = { path = "/petclinic/api/health/database", marker = "PETCLINIC_DB_OK" }
 }
+
+# 활성 WAS HPA의 최소 2개와 맞춘다.
+alarm_min_healthy_targets = 2

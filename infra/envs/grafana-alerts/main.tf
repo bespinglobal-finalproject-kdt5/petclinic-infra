@@ -18,6 +18,19 @@ variable "slack_webhook" {
   type      = string
   sensitive = true
 }
+# 지표가 아직 없는 규칙까지 켜면 실제 장애 대신 NoData 알림만 반복된다.
+# Explore에서 쿼리와 대상을 확인한 이름만 명시적으로 선택한다.
+variable "enabled_rule_names" {
+  type    = set(string)
+  default = []
+  validation {
+    condition = alltrue([for name in var.enabled_rule_names : contains([
+      "was-ready", "was-restarts", "was-pool", "hpa-max", "node-cpu", "node-memory",
+      "grafana-disk-warning", "grafana-disk-critical"
+    ], name)])
+    error_message = "정의된 8개 경보 이름 중 수집을 확인한 항목만 지정하세요."
+  }
+}
 resource "grafana_folder" "alerts" { title = "PetClinic 운영 경보" }
 resource "grafana_contact_point" "slack" {
   name = "petclinic-operations-slack"
@@ -28,9 +41,9 @@ resource "grafana_contact_point" "slack" {
 }
 locals {
   rules = {
-    was-ready             = { title = "활성 WAS 가용 수 부족", expr = "min(kube_deployment_status_replicas_available{namespace=\"${var.namespace}\",deployment=\"${var.active_deployment}\"})", op = "lt", threshold = 2, hold = "2m" }
+    was-ready             = { title = "활성 WAS 가용 수 부족", expr = "max(kube_deployment_spec_replicas{namespace=\"${var.namespace}\",deployment=\"${var.active_deployment}\"} - kube_deployment_status_replicas_available{namespace=\"${var.namespace}\",deployment=\"${var.active_deployment}\"})", op = "gt", threshold = 0, hold = "2m" }
     was-restarts          = { title = "활성 WAS 반복 재시작", expr = "sum(increase(kube_pod_container_status_restarts_total{namespace=\"${var.namespace}\",pod=~\"${var.active_deployment}-.+\"}[5m]))", op = "gt", threshold = 1, hold = "0s" }
-    was-pool              = { title = "WAS DB 연결 풀 사용률 증가", expr = "100 * max by (pod,pool) (hikaricp_connections_active{pod=~\"${var.active_deployment}-.+\"}) / max by (pod,pool) (hikaricp_connections_max{pod=~\"${var.active_deployment}-.+\"})", op = "gt", threshold = 85, hold = "3m" }
+    was-pool              = { title = "WAS DB 연결 풀 사용률 증가", expr = "100 * max by (pod,pool) (hikaricp_connections_active{namespace=\"${var.namespace}\",pod=~\"${var.active_deployment}-.+\"}) / max by (pod,pool) (hikaricp_connections_max{namespace=\"${var.namespace}\",pod=~\"${var.active_deployment}-.+\"})", op = "gt", threshold = 85, hold = "3m" }
     hpa-max               = { title = "WAS 자동 확장 한도 도달", expr = "max(kube_horizontalpodautoscaler_status_current_replicas{namespace=\"${var.namespace}\",horizontalpodautoscaler=\"${var.active_hpa}\"}) / max(kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"${var.namespace}\",horizontalpodautoscaler=\"${var.active_hpa}\"})", op = "gt", threshold = 0.9999, hold = "10m" }
     node-cpu              = { title = "EKS 노드 CPU 사용률 증가", expr = "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{job=\"${var.eks_node_job}\",mode=\"idle\"}[5m])))", op = "gt", threshold = 80, hold = "5m" }
     node-memory           = { title = "EKS 노드 메모리 사용률 증가", expr = "100 * (1 - node_memory_MemAvailable_bytes{job=\"${var.eks_node_job}\"} / node_memory_MemTotal_bytes{job=\"${var.eks_node_job}\"})", op = "gt", threshold = 80, hold = "5m" }
@@ -40,11 +53,12 @@ locals {
 }
 # 별도 폴더에서 이 규칙들의 수신처만 지정한다. 기존 전역 알림 정책을 덮어쓰지 않는다.
 resource "grafana_rule_group" "service" {
+  count            = length(var.enabled_rule_names) == 0 ? 0 : 1
   name             = "PetClinic 지표"
   folder_uid       = grafana_folder.alerts.uid
   interval_seconds = 60
   dynamic "rule" {
-    for_each = local.rules
+    for_each = { for name, rule in local.rules : name => rule if contains(var.enabled_rule_names, name) }
     content {
       name           = rule.value.title
       condition      = "B"
