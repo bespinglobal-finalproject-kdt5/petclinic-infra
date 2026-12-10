@@ -9,7 +9,7 @@ SNS 주제는 CloudWatch가 경보 메시지를 게시하고 Slack 연결이 구
 | `petclinic-prod-alerts-seoul` | 서울 CloudWatch | `seoul_topic_arn` |
 | `petclinic-prod-alerts-use1` | 버지니아 북부 CloudWatch | `edge_topic_arn` |
 
-환경 이름은 기존 `environment` 입력에서 읽는다. 같은 계정·리전의 CloudWatch 경보에 게시 권한을 준다. 다른 환경의 경보도 같은 계정·리전이라면 이 권한 범위에 들어가므로 경보를 연결할 때 환경별 주제 ARN을 확인한다. 경보 메시지에는 실제 진료 데이터, 인증 정보, Webhook 주소를 넣지 않는다.
+환경 이름은 기존 `environment` 입력에서 읽는다. 같은 계정·리전에서 `petclinic-<환경>-`으로 시작하는 CloudWatch 경보에만 게시 권한을 준다. 환경별 SNS·KMS 정책도 같은 경보 이름 범위를 사용한다. 경보 메시지에는 실제 진료 데이터, 인증 정보, Webhook 주소를 넣지 않는다.
 
 - **적용 전**  bootstrap에서 만든 `petclinic-team-terraform-plan` 역할이 있어야 한다. 이 역할은 새 키의 설정과 정책을 조회한다. 이 모듈은 팀원에게 경보 본문 복호화 권한을 주지 않는다.
 - **적용 후**  리전마다 주제 하나, 게시 정책 하나, 저장된 메시지를 암호화하는 KMS 키 하나가 생긴다. 아직 구독자가 없어 Slack 메시지가 오지 않는다. 서비스 전체 plan에 함께 표시되는 다른 변경은 별도로 확인한다.
@@ -43,3 +43,5 @@ SNS 주제는 CloudWatch가 경보 메시지를 게시하고 Slack 연결이 구
 Grafana 규칙과 수신처는 Grafana API에 연결할 수 있는 환경에서 별도 Terraform 실행 단위로 관리하는 방안을 검토한다. 관제 서버 장애로 AWS 인프라 전체 plan이 중단되지 않도록 분리한다.
 
 [다섯 PR의 장애 사례와 구현·검증 순서](구축-순서.md)
+
+[2026-12-10 재검토와 적용 조건](재검토.md)
