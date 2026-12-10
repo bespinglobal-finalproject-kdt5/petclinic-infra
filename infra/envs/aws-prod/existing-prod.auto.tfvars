@@ -18,5 +18,9 @@ alarm_slack_channel = { workspace_id = "T8RKS1QE9", channel_id = "C8R0338V7" }
 # 운영 리스너에서 가중치 100인 대상이다. 배포 색상 전환 시 감시 대상도 갱신한다.
 alarm_active_target_tag = "petclinic/petclinic-internal:petclinic-petclinic-internal:HTTPRoute-petclinic-was-blue:http"
 
-# 운영 HTML 앞부분에서 확인한 문구다. API는 별도 준비가 끝날 때 같은 맵에 추가한다.
-external_checks = { web = { path = "/petclinic/", marker = "SpringPetclinicAngular" } }
+# 화면은 S3만 정상이어도 열린다. DB 조회가 성공해야 정상 문구를 주는 WAS 경로도 따로 검사한다.
+# 적용 전 해당 API가 배포된 이미지를 활성 WAS에 먼저 배포하고 외부 응답을 확인해야 한다.
+external_checks = {
+  web = { path = "/petclinic/", marker = "SpringPetclinicAngular" }
+  api = { path = "/petclinic/api/health/database", marker = "PETCLINIC_DB_OK" }
+}

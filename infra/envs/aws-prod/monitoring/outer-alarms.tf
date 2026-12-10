@@ -47,7 +47,7 @@ locals {
     region = "use1", namespace = "AWS/WAFV2", metric = "CountedRequests", dims = { WebACL = var.waf_name, Rule = metric }, stat = "Sum", op = "GreaterThanThreshold", threshold = 500, period = 300, periods = 1, missing = "notBreaching", description = "WAF 탐지 급증. 차단이나 침해로 단정하지 말고 요청 규칙과 부하 시험 이력을 확인하세요."
   } }
   outside_rules = { for k, check in aws_route53_health_check.external : "public-${k}" => {
-    region = "use1", namespace = "AWS/Route53", metric = "HealthCheckStatus", dims = { HealthCheckId = check.id }, stat = "Minimum", op = "LessThanThreshold", threshold = 1, period = 60, periods = 2, missing = "missing", description = "외부 HTTPS 상태 또는 기대 문구가 다릅니다. 화면과 API 결과를 구분하세요."
+    region = "use1", namespace = "AWS/Route53", metric = "HealthCheckStatus", dims = { HealthCheckId = check.id }, stat = "Minimum", op = "LessThanThreshold", threshold = 1, period = 60, periods = 2, missing = "missing", description = k == "api" ? "외부 API의 DB 조회 검사 실패. 화면이 열려도 보호자 조회가 안 될 수 있습니다. CloudFront·ALB·활성 WAS·DB 경로를 확인하세요. 이 경보만으로 DB 자체 장애를 단정하지 않습니다." : "외부 HTTPS 상태 또는 기대 문구가 다릅니다. 화면과 API 결과를 구분하세요."
   } }
 }
 
