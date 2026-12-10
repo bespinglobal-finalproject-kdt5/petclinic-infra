@@ -52,3 +52,7 @@ output "db_connection" {
     name = aws_db_instance.petclinic.db_name
   }
 }
+
+output "db_identifier" {
+  value = aws_db_instance.petclinic.identifier
+}

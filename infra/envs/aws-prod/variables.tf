@@ -204,3 +204,9 @@ variable "alarm_slack_channel" {
   type        = object({ workspace_id = string, channel_id = string })
   default     = null
 }
+
+variable "alarm_active_target_tag" {
+  description = "실제 트래픽을 받는 대상 그룹의 Gateway API resource 태그. Blue/Green 전환 때 함께 변경한다."
+  type        = string
+  default     = null
+}
