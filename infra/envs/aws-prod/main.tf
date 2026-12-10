@@ -92,3 +92,14 @@ module "connectivity" {
   management_host_cidr         = local.management_host_cidr
   azure_dr_nat_public_ip       = var.azure_dr_nat_public_ip
 }
+
+# 서울의 관제 서버가 멈춰도 CloudFront 경보를 별도 리전에서 전달할 수 있게 한다.
+module "monitoring" {
+  source      = "./monitoring"
+  environment = var.environment
+  account_id  = var.aws_account_id
+  regions = {
+    seoul = var.aws_region
+    use1  = local.cloudfront_certificate_region
+  }
+}
