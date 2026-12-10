@@ -35,4 +35,4 @@ enabled_rule_names = ["was-ready", "was-restarts"]
 
 **가용 수 계산 전 → 후:** `현재 가용 수 < 2`에서 `Deployment가 원하는 수 - 실제 가용 수 > 0`으로 바꿨다. HPA가 3개를 요구하는데 2개만 살아 있는 상황도 감지한다. 배포 중 일시적인 감소는 2분 대기 후 경보로 평가한다. Blue/Green 전환 때 감시할 이름은 함께 갱신해야 한다.
 
-**연결 풀:** namespace와 활성 Deployment에 속한 파드만 선택한다. 수집기에 namespace·pod 라벨이 없다면 규칙을 먼저 켜지 말고 Alloy/Prometheus에서 라벨을 준비한다. 이번 PR이 exporter 설치나 Alloy 전체 설정까지 자동 반영하는 것은 아니다.
+**연결 풀:** 현재 Kubernetes Alloy는 WAS 수집을 petclinic 네임스페이스로 제한하고 app·pod 라벨을 붙인다. 이 실제 라벨로 활성 Deployment의 연결 풀을 선택한다. WAS 지표에 없는 namespace 라벨을 요구하지 않는다. 다른 네임스페이스에서도 수집할 경우 담당자가 라벨·쿼리를 함께 구분해야 한다. 이번 PR이 exporter 설치나 Alloy 전체 설정까지 자동 반영하는 것은 아니다.
