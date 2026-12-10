@@ -405,7 +405,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Proxy 클라이언트 연결 수",
-      "description": "EKS의 WAS 등 클라이언트가 Proxy에 맺은 연결 수입니다. DB 연결 수와 1:1일 필요는 없습니다.",
+      "description": "EKS의 WAS 등 클라이언트가 Proxy에 맺은 연결 수입니다. DB 연결 수와 1:1일 필요는 없습니다. Proxy 내부 처리 서버들의 값을 합산하도록 60초 Sum을 사용합니다.",
       "datasource": {
         "type": "cloudwatch",
         "uid": "$datasource"
@@ -429,7 +429,7 @@
           "region": "$region",
           "namespace": "AWS/RDS",
           "metricName": "ClientConnections",
-          "statistic": "Average",
+          "statistic": "Sum",
           "period": "60",
           "matchExact": true,
           "dimensions": {
@@ -471,7 +471,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Proxy DB 연결 수와 허용량",
-      "description": "Proxy→DB 연결이 허용량에 가까워지는지 봅니다. 두 값 모두 동일 ProxyName 차원으로 비교합니다.",
+      "description": "Proxy→DB 연결이 허용량에 가까워지는지 봅니다. 두 값 모두 동일 ProxyName 차원으로 비교합니다. Proxy 내부 처리 서버들의 값을 합산하도록 60초 Sum을 사용합니다. Proxy 내부 처리 서버들의 값을 합산하도록 60초 Sum을 사용합니다.",
       "datasource": {
         "type": "cloudwatch",
         "uid": "$datasource"
@@ -495,7 +495,7 @@
           "region": "$region",
           "namespace": "AWS/RDS",
           "metricName": "DatabaseConnections",
-          "statistic": "Average",
+          "statistic": "Sum",
           "period": "60",
           "matchExact": true,
           "dimensions": {
@@ -515,7 +515,7 @@
           "region": "$region",
           "namespace": "AWS/RDS",
           "metricName": "MaxDatabaseConnectionsAllowed",
-          "statistic": "Average",
+          "statistic": "Sum",
           "period": "60",
           "matchExact": true,
           "dimensions": {

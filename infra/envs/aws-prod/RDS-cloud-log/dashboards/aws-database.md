@@ -15,8 +15,8 @@
 | ReadLatency·WriteLatency | 보호자 조회와 진료 기록 저장의 디스크 지연 비교 | Average / 초(s) |
 | DiskQueueDepth | DB 디스크 작업이 처리되지 못하고 쌓이는지 확인 | Average / 개수 |
 | TransactionLogsDiskUsage | WAL 파일이 공간을 차지하는지 확인. 복제 슬롯·여유 공간과 함께 조사 | Maximum / bytes |
-| ClientConnections | WAS 등이 Proxy에 맺은 연결 수 | Average / 개수 |
-| DatabaseConnections·MaxDatabaseConnectionsAllowed | Proxy의 DB 연결 수와 허용량 비교 | Average / 개수 |
+| ClientConnections | WAS 등이 Proxy에 맺은 연결 수 | Sum / 60초·개수 |
+| DatabaseConnections·MaxDatabaseConnectionsAllowed | Proxy의 DB 연결 수와 허용량 비교 | Sum / 60초·개수 |
 
 WAL 크기 자체가 Azure 복제 지연 시간은 아닙니다. 또한 Proxy가 연결을 재사용하므로 클라이언트 연결 수와 DB 연결 수가 같을 필요는 없습니다.
 
@@ -24,18 +24,20 @@ WAL 크기 자체가 Azure 복제 지연 시간은 아닙니다. 또한 Proxy가
 
 ```diff
 - 운영 Grafana에 위 Proxy 전용 패널이 없음
-- 기존 table_rows.tf의 연결 수 조회 안내는 statistic = "Sum"
-+ 새 aws-database.json은 현재 연결 수준을 읽도록 statistic = "Average"
 + DB 저장장치 5개 지표와 수신이 확인된 Proxy 3개 지표를 별도 화면에 표시
++ Proxy 연결 수·허용량은 60초 Sum으로 내부 처리 서버들의 값을 합산
 ```
 
-`table_rows.tf`는 기존 안내용 출력이며 이번 PR에서 수정하지 않습니다. **새 패널은 그 출력으로 생성하지 않고 JSON의 Average를 사용합니다.** 예를 들어 연결 수 샘플이 10·10·10인데 Sum으로 보면 30처럼 보입니다. 현재 연결 수준을 비교하려는 화면이므로 평균을 사용합니다.
+기존 `table_rows.tf`의 Proxy 연결 수 안내도 `Sum`입니다. **이번 JSON은 `period = "60"`, `statistic = "Sum"`을 사용합니다.** 하나의 Proxy를 내부 서버 여러 대가 처리할 수 있어 평균을 내면 전체 연결 수가 작게 보일 수 있습니다. 예를 들어 같은 분에 내부 서버 두 대가 각각 10개 연결을 보고하면 Sum은 20개, Average는 10개입니다. 여러 분을 누적하지 않도록 기간은 60초로 고정합니다. DB의 디스크 지연은 기존대로 Average입니다.
+
+초안에서 Proxy까지 Average로 지정한 부분은 리뷰 후 수정했습니다. [AWS 공식 RDS Proxy 통계 설명](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-proxy.monitoring.html)
 
 ```json
 {
   "namespace": "AWS/RDS",
   "metricName": "DatabaseConnections",
-  "statistic": "Average",
+  "statistic": "Sum",
+  "period": "60",
   "matchExact": true,
   "dimensions": {"ProxyName": "$proxy"}
 }
@@ -98,6 +100,6 @@ JSON에 지정한 메트릭·차원·통계·60초 간격으로 최근 24시간�
 | `WriteLatency` | Average | 1440 |
 | `DiskQueueDepth` | Average | 1440 |
 | `TransactionLogsDiskUsage` | Maximum | 1440 |
-| `ClientConnections` | Average | 1440 |
-| `DatabaseConnections` | Average | 1440 |
-| `MaxDatabaseConnectionsAllowed` | Average | 1440 |
+| `ClientConnections` | Sum | 1440 |
+| `DatabaseConnections` | Sum | 1440 |
+| `MaxDatabaseConnectionsAllowed` | Sum | 1440 |
