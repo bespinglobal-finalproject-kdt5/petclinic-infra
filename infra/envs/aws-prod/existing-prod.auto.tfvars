@@ -11,3 +11,6 @@ static_bucket_name = "petclinic-prod-static"
 web_acl_name = "CreatedByCloudFront-39992858"
 # RDS를 삭제할 때 만들 마지막 백업의 이름이다. 같은 이름의 백업이 이미 있으면 삭제 전에 새 이름을 정한다.
 final_snapshot_identifier = "petclinic-was-db-poc-final"
+
+# 팀이 이미 승인하고 앱을 초대한 운영 채널이다.
+alarm_slack_channel = { workspace_id = "T8RKS1QE9", channel_id = "C8R0338V7" }

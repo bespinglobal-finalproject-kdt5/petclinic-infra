@@ -95,9 +95,10 @@ module "connectivity" {
 
 # 서울의 관제 서버가 멈춰도 CloudFront 경보를 별도 리전에서 전달할 수 있게 한다.
 module "monitoring" {
-  source      = "./monitoring"
-  environment = var.environment
-  account_id  = var.aws_account_id
+  alarm_slack_channel = var.alarm_slack_channel
+  source              = "./monitoring"
+  environment         = var.environment
+  account_id          = var.aws_account_id
   regions = {
     seoul = var.aws_region
     use1  = local.cloudfront_certificate_region

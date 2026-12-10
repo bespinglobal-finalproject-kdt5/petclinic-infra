@@ -198,3 +198,9 @@ variable "azure_vpn_gateway_public_ip" {
     error_message = "Azure VPN Gateway 공인 IP는 IPv4 주소이거나 비운다."
   }
 }
+
+variable "alarm_slack_channel" {
+  description = "워크스페이스를 승인한 환경만 Slack 채널을 연결한다."
+  type        = object({ workspace_id = string, channel_id = string })
+  default     = null
+}
