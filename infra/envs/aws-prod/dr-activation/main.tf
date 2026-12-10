@@ -17,9 +17,9 @@ variable "azure_client_id" {
 data "aws_caller_identity" "current" {}
 
 locals {
-  function_name  = "petclinic-dr-failover-start"
-  workflow_name  = "petclinic-dr-azure-activation"
-  zip_path       = "${path.module}/dist/dr-failover-start.zip"
+  function_name = "petclinic-dr-failover-start"
+  workflow_name = "petclinic-dr-azure-activation"
+  zip_path      = "${path.module}/dist/dr-failover-start.zip"
 }
 
 resource "aws_cloudwatch_log_group" "lambda" {
@@ -141,7 +141,7 @@ resource "aws_sfn_state_machine" "activate" {
         Resource = "arn:aws:states:::lambda:invoke"
         Parameters = {
           FunctionName = aws_lambda_function.activate.arn
-          Payload = { action = "start_vm", "context.$" = "$" }
+          Payload      = { action = "start_vm", "context.$" = "$" }
         }
         OutputPath = "$.Payload"
         Next       = "VMResult"
@@ -169,7 +169,7 @@ resource "aws_sfn_state_machine" "activate" {
         Resource = "arn:aws:states:::lambda:invoke"
         Parameters = {
           FunctionName = aws_lambda_function.activate.arn
-          Payload = { action = "ensure_gateway", "context.$" = "$" }
+          Payload      = { action = "ensure_gateway", "context.$" = "$" }
         }
         ResultSelector = { "response.$" = "$.Payload" }
         ResultPath     = "$.gateway"
