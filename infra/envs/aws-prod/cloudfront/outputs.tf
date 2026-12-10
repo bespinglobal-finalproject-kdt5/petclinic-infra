@@ -27,3 +27,10 @@ output "alb_certificate_arn" {
 output "cloudfront_origin_prefix_list_id" {
   value = data.aws_ec2_managed_prefix_list.cloudfront_origin.id
 }
+
+output "spa_function_name" {
+  value = aws_cloudfront_function.spa_rewrite.name
+}
+output "alb_suffix" {
+  value = try(data.aws_lb.eks[0].arn_suffix, null)
+}

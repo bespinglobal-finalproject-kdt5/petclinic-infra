@@ -204,3 +204,19 @@ variable "alarm_slack_channel" {
   type        = object({ workspace_id = string, channel_id = string })
   default     = null
 }
+
+variable "alarm_active_target_tag" {
+  description = "실제 트래픽을 받는 대상 그룹의 Gateway API resource 태그. Blue/Green 전환 때 함께 변경한다."
+  type        = string
+  default     = null
+}
+
+variable "alarm_min_healthy_targets" {
+  description = "활성 ALB 대상 그룹에서 유지해야 할 최소 정상 대상 수. PROD는 HPA 최소 파드 수와 맞춘다."
+  type        = number
+  default     = 1
+  validation {
+    condition     = var.alarm_min_healthy_targets >= 1 && floor(var.alarm_min_healthy_targets) == var.alarm_min_healthy_targets
+    error_message = "정상 대상 최소 개수는 1 이상의 정수여야 합니다."
+  }
+}
