@@ -13,6 +13,22 @@ resource "aws_iam_role" "slack" {
   })
 }
 
+# 채널 명령 차단과 알림 표시 권한은 별개다. Amazon Q가 경보 그래프를 만들 때
+# CloudWatch 조회가 필요하지만 EC2·DB 변경이나 Secret 원문 읽기는 필요하지 않다.
+resource "aws_iam_role_policy" "slack_notifications" {
+  count = var.alarm_slack_channel == null ? 0 : 1
+  name  = "petclinic-${var.environment}-alarm-notifications"
+  role  = aws_iam_role.slack[0].id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["cloudwatch:Describe*", "cloudwatch:Get*", "cloudwatch:List*"]
+      Resource = "*"
+    }]
+  })
+}
+
 resource "aws_iam_policy" "notification_only" {
   count = var.alarm_slack_channel == null ? 0 : 1
   name  = "petclinic-${var.environment}-alarm-channel-deny-commands"
@@ -31,4 +47,6 @@ resource "aws_chatbot_slack_channel_configuration" "alerts" {
   guardrail_policy_arns       = [aws_iam_policy.notification_only[0].arn]
   sns_topic_arns              = [aws_sns_topic.alerts["seoul"].arn, aws_sns_topic.alerts["use1"].arn]
   user_authorization_required = true
+  logging_level               = "ERROR"
+  depends_on                  = [aws_iam_role_policy.slack_notifications]
 }

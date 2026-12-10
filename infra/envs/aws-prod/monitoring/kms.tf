@@ -32,7 +32,7 @@ resource "aws_kms_key" "alerts" {
         Resource  = "*"
         Condition = {
           StringEquals = { "aws:SourceAccount" = var.account_id }
-          ArnLike      = { "aws:SourceArn" = "arn:aws:cloudwatch:${each.value}:${var.account_id}:alarm:*" }
+          ArnLike      = { "aws:SourceArn" = "arn:aws:cloudwatch:${each.value}:${var.account_id}:alarm:petclinic-${var.environment}-*" }
         }
       },
       {
