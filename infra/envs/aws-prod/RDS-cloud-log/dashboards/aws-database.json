@@ -1,0 +1,557 @@
+{
+  "id": null,
+  "uid": "petclinic-aws-database",
+  "title": "PetClinic AWS · DB 저장장치와 연결",
+  "description": "### DB 저장장치와 연결 상태\n데이터 소스 계정·리전·RDS·Proxy를 선택하세요. 진료 조회가 느릴 때 지연, 디스크 대기, WAL과 연결 수를 같은 시각으로 비교합니다. WAL 사용량만으로 Azure 복제 지연이나 데이터 일치를 판단하지 않습니다.\n연결 수와 최대 연결 허용량은 누적 요청 건수가 아닙니다. 시간 안의 대표 값(Average)으로 표시해 Sum으로 부풀려 보이지 않게 합니다. 빈 결과는 정상 0이 아닙니다.\nBorrowLatency·CurrentlyInTransaction·CurrentlySessionPinned는 운영에서 수신이 확인되지 않아 이 화면에 넣지 않았습니다.",
+  "tags": [
+    "petclinic",
+    "aws",
+    "operations"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 40,
+  "version": 1,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "데이터 소스",
+        "type": "datasource",
+        "query": "cloudwatch",
+        "refresh": 1,
+        "current": {},
+        "options": [],
+        "hide": 0
+      },
+      {
+        "name": "region",
+        "label": "DB AWS 리전",
+        "type": "textbox",
+        "query": "ap-northeast-2",
+        "current": {
+          "text": "ap-northeast-2",
+          "value": "ap-northeast-2"
+        },
+        "options": [
+          {
+            "text": "ap-northeast-2",
+            "value": "ap-northeast-2",
+            "selected": true
+          }
+        ],
+        "hide": 0
+      },
+      {
+        "name": "db",
+        "label": "RDS 인스턴스",
+        "type": "query",
+        "datasource": {
+          "type": "cloudwatch",
+          "uid": "$datasource"
+        },
+        "query": {
+          "queryType": "dimensionValues",
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "CPUUtilization",
+          "dimensionKey": "DBInstanceIdentifier",
+          "refId": "VariableQuery"
+        },
+        "refresh": 1,
+        "current": {},
+        "options": [],
+        "includeAll": false,
+        "multi": false,
+        "sort": 1,
+        "hide": 0
+      },
+      {
+        "name": "proxy",
+        "label": "RDS Proxy",
+        "type": "query",
+        "datasource": {
+          "type": "cloudwatch",
+          "uid": "$datasource"
+        },
+        "query": {
+          "queryType": "dimensionValues",
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "ClientConnections",
+          "dimensionKey": "ProxyName",
+          "refId": "VariableQuery"
+        },
+        "refresh": 1,
+        "current": {},
+        "options": [],
+        "includeAll": false,
+        "multi": false,
+        "sort": 1,
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "먼저 확인할 내용",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### DB 저장장치와 연결 상태\n데이터 소스 계정·리전·RDS·Proxy를 선택하세요. 진료 조회가 느릴 때 지연, 디스크 대기, WAL과 연결 수를 같은 시각으로 비교합니다. WAL 사용량만으로 Azure 복제 지연이나 데이터 일치를 판단하지 않습니다.\n연결 수와 최대 연결 허용량은 누적 요청 건수가 아닙니다. 시간 안의 대표 값(Average)으로 표시해 Sum으로 부풀려 보이지 않게 합니다. 빈 결과는 정상 0이 아닙니다.\nBorrowLatency·CurrentlyInTransaction·CurrentlySessionPinned는 운영에서 수신이 확인되지 않아 이 화면에 넣지 않았습니다."
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "RDS 스왑 사용량",
+      "description": "메모리 부족으로 디스크를 메모리처럼 사용하는지 기존 FreeableMemory와 함께 확인합니다.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "$datasource"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "$datasource"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "SwapUsage",
+          "statistic": "Maximum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": {
+            "DBInstanceIdentifier": "$db"
+          },
+          "label": "SwapUsage"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "noValue": "데이터 없음",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 5,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "RDS 읽기·쓰기 지연",
+      "description": "보호자·진료 기록 조회/저장이 느릴 때 DB 저장장치 지연을 비교합니다. AWS 원본 단위인 초(s)를 유지합니다.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "$datasource"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "$datasource"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "ReadLatency",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": {
+            "DBInstanceIdentifier": "$db"
+          },
+          "label": "ReadLatency"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "$datasource"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "WriteLatency",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": {
+            "DBInstanceIdentifier": "$db"
+          },
+          "label": "WriteLatency"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "데이터 없음",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 5,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "RDS 디스크 대기열",
+      "description": "처리할 읽기·쓰기가 쌓이는지 확인합니다. 지연과 IOPS를 함께 봐야 원인을 구분할 수 있습니다.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "$datasource"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "$datasource"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "DiskQueueDepth",
+          "statistic": "Average",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": {
+            "DBInstanceIdentifier": "$db"
+          },
+          "label": "DiskQueueDepth"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "데이터 없음",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 5,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "RDS WAL 사용량",
+      "description": "복제 등에 사용하는 트랜잭션 로그의 디스크 점유입니다. 증가하면 복제 슬롯·여유 공간을 함께 확인합니다.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "$datasource"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "$datasource"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "TransactionLogsDiskUsage",
+          "statistic": "Maximum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": {
+            "DBInstanceIdentifier": "$db"
+          },
+          "label": "TransactionLogsDiskUsage"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "noValue": "데이터 없음",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 5,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Proxy 클라이언트 연결 수",
+      "description": "EKS의 WAS 등 클라이언트가 Proxy에 맺은 연결 수입니다. DB 연결 수와 1:1일 필요는 없습니다. Proxy 내부 처리 서버들의 값을 합산하도록 60초 Sum을 사용합니다.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "$datasource"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "$datasource"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "ClientConnections",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": {
+            "ProxyName": "$proxy"
+          },
+          "label": "ClientConnections"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "데이터 없음",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 5,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Proxy DB 연결 수와 허용량",
+      "description": "Proxy→DB 연결이 허용량에 가까워지는지 봅니다. 두 값 모두 동일 ProxyName 차원으로 비교합니다. Proxy 내부 처리 서버들의 값을 합산하도록 60초 Sum을 사용합니다. Proxy 내부 처리 서버들의 값을 합산하도록 60초 Sum을 사용합니다.",
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "$datasource"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "$datasource"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "DatabaseConnections",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": {
+            "ProxyName": "$proxy"
+          },
+          "label": "DatabaseConnections"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "$datasource"
+          },
+          "queryMode": "Metrics",
+          "metricQueryType": 0,
+          "metricEditorMode": 0,
+          "region": "$region",
+          "namespace": "AWS/RDS",
+          "metricName": "MaxDatabaseConnectionsAllowed",
+          "statistic": "Sum",
+          "period": "60",
+          "matchExact": true,
+          "dimensions": {
+            "ProxyName": "$proxy"
+          },
+          "label": "MaxDatabaseConnectionsAllowed"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "데이터 없음",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 5,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    }
+  ]
+}
