@@ -63,18 +63,23 @@ data "aws_ami" "ubuntu_eks_2404" {
   }
 }
 
+locals {
+  ubuntu_node_bootstrap = <<-BOOTSTRAP
+    #!/bin/bash
+    /etc/eks/bootstrap.sh '${aws_eks_cluster.this.name}' \
+      --kubelet-extra-args '--node-labels=eks.amazonaws.com/nodegroup=app-m7i-ubuntu,eks.amazonaws.com/capacityType=ON_DEMAND'
+  BOOTSTRAP
+}
+
 # [추가] Ubuntu 전용 Launch Template. 기존 IMDSv2와 암호화 gp3 설정을 유지한다.
 resource "aws_launch_template" "node_ubuntu" {
   name_prefix = "${var.cluster_name}-ubuntu-node-"
   image_id    = data.aws_ami.ubuntu_eks_2404.id
 
-  # [추가] 커스텀 AMI에서 기존 EKS 클러스터에 등록하도록 부트스트랩을 실행한다.
-  user_data = base64encode(<<-BOOTSTRAP
-    #!/bin/bash
-    /etc/eks/bootstrap.sh '${aws_eks_cluster.this.name}' \
-      --kubelet-extra-args '--node-labels=eks.amazonaws.com/nodegroup=app-m7i-ubuntu,eks.amazonaws.com/capacityType=ON_DEMAND'
-  BOOTSTRAP
-  )
+  # 기존 PROD는 CRLF 줄바꿈을 사용한다. 같은 명령의 줄바꿈 차이로 새 템플릿과 노드 갱신이 생기지 않게 맞춘다.
+  # 먼저 LF로 통일한 뒤 CRLF로 바꿔, 편집기의 줄바꿈 방식이 달라도 같은 값을 만든다.
+  # 명령 자체를 수정하면 차이는 계속 plan에 나타난다. user_data 변경을 무시하거나 템플릿 버전을 고정하지 않는다.
+  user_data = base64encode(replace(replace(local.ubuntu_node_bootstrap, "\r\n", "\n"), "\n", "\r\n"))
 
   metadata_options {
     http_endpoint               = "enabled"
