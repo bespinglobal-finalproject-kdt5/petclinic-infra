@@ -34,3 +34,10 @@ output "spa_function_name" {
 output "alb_suffix" {
   value = try(data.aws_lb.eks[0].arn_suffix, null)
 }
+
+output "viewer_certificate_arn" {
+  value = aws_acm_certificate_validation.viewer.certificate_arn
+}
+output "waf_rule_metrics" {
+  value = { for name in keys(local.monitored_waf_groups) : "AWS-${name}" => "AWS-${name}" }
+}

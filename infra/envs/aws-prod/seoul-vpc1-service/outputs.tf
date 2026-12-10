@@ -56,3 +56,7 @@ output "db_connection" {
 output "db_identifier" {
   value = aws_db_instance.petclinic.identifier
 }
+
+output "nat_gateway_id" {
+  value = aws_nat_gateway.public_1.id
+}

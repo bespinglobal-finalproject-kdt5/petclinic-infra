@@ -50,3 +50,7 @@ output "build_private_ip" { value = module.server.build_private_ip }
 
 # 루트의 terraform output에서도 서버의 실제 접속 주소를 확인할 수 있게 전달한다.
 output "grafana_private_ip" { value = module.server.grafana_private_ip }
+
+output "nat_gateway_id" {
+  value = aws_nat_gateway.management.id
+}

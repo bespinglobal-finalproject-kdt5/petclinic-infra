@@ -107,6 +107,14 @@ module "monitoring" {
   cluster_name              = module.eks.cluster_name
   tunnel1_ip                = module.seoul_vpc1.azure_dr_tunnel1_address
   vpn_enabled               = var.azure_vpn_gateway_public_ip != null
+  external_checks           = var.external_checks
+  domain                    = var.domain
+  nat_ids                   = { service = module.seoul_vpc1.nat_gateway_id, management = module.seoul_vpc2.nat_gateway_id }
+  cert_arns                 = { use1 = module.cloudfront.viewer_certificate_arn, seoul = module.cloudfront.alb_certificate_arn }
+  log_function              = module.audit.split_function_name
+  streams                   = module.audit.firehose_names
+  waf_name                  = var.web_acl_name
+  waf_rules                 = module.cloudfront.waf_rule_metrics
   source                    = "./monitoring"
   environment               = var.environment
   account_id                = var.aws_account_id

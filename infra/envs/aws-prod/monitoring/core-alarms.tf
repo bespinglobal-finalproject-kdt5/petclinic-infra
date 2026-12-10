@@ -38,6 +38,8 @@ locals {
     vpn-tunnel1 = { region = "seoul", namespace = "AWS/VPN", metric = "TunnelState", dims = { TunnelIpAddress = var.tunnel1_ip }, stat = "Minimum", op = "LessThanThreshold", threshold = 1, period = 60, periods = 2, missing = "missing", description = "Azure와 연결한 1번 터널 중단. Azure 구독 수신도 따로 확인하세요." }
   }
   rules = merge(
+    local.delivery_rules, local.outside_rules, local.waf_count_rules,
+    { for k, v in local.frontend_rules : k => v if var.edge_enabled },
     local.db_rules,
     { for k, v in local.latency_rules : k => v if var.alarm_active_target_tag != null },
     { for k, v in local.core_rules : k => v if v.region != "use1" || var.edge_enabled },
