@@ -230,3 +230,13 @@ variable "alarm_min_healthy_targets" {
     error_message = "정상 대상 최소 개수는 1 이상의 정수여야 합니다."
   }
 }
+
+variable "azure_tenant_id" {
+  description = "Azure DR 실행용 Entra 앱의 Tenant ID"
+  type        = string
+}
+
+variable "azure_client_id" {
+  description = "Azure DR 실행용 Entra 앱의 Application (client) ID"
+  type        = string
+}
