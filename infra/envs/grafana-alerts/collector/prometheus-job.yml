@@ -1,0 +1,4 @@
+# 기존 prometheus.yml의 scrape_configs 목록에 병합한다. 기존 job을 지우지 않는다.
+- job_name: petclinic-grafana-host
+  static_configs:
+    - targets: ["host-metrics:9100"]
