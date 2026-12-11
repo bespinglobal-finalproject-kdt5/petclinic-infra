@@ -1,4 +1,4 @@
-"""컨테이너 담당 실행기: DB 변경 없이 기존 start-dr.sh의 app-start만 호출한다."""
+"""컨테이너 담당 실행기: DB 인계 검증 후 앱을 기동하고 조회 준비 상태를 확인한다."""
 import fcntl
 import hashlib
 import json
@@ -22,14 +22,18 @@ def run(args, timeout=60):
 def main():
     os.umask(0o077)
     incident, mode = CONFIG['incident'], CONFIG['mode']
+    # [변경] : 명시적인 앱 기동 승인 없이 패치 설치·컨테이너 작업을 시작하지 않는다.
+    if mode != 'start_app' or CONFIG.get('app_start_confirmed') is not True:
+        raise RuntimeError('Web·WAS 기동 승인이 필요합니다')
     with (ROOT / 'lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if (ROOT / 'active-incident').read_text() != incident:
             raise RuntimeError('DB 담당 사고번호와 다릅니다')
         script = Path('/opt/petclinic-dr/start-dr.sh')
-        if mode == 'quiesce':
-            # DR 실행이 명시적으로 시작된 뒤, AWS 차단 전 사전 설치만 수행한다.
-            # 이 단계는 DB SQL·컨테이너 기동을 하지 않으며 구조가 다르면 중단한다.
+        if mode == 'start_app':
+            # [변경] : DB 인계 후 앱 시작 단계에서만 기존 기동 코드의 지원 파일을 설치한다.
+            # 기존 prepare 실행 이후 코드가 갱신돼도 최신 인계 검증기를 설치한다.
+            # 설치 자체는 DB SQL·컨테이너 기동을 하지 않으며 구조가 다르면 중단한다.
             with tempfile.TemporaryDirectory(prefix='petclinic-app-support-') as directory:
                 for name in ('patch_start_dr.py', 'verify_db_handoff.py'):
                     Path(directory, name).write_bytes(base64.b64decode(SUPPORT[name]))
@@ -49,29 +53,21 @@ def main():
             receipt = json.loads((ROOT / (incident + '-cutover')).read_text())['output']
             if not receipt.get('ready_for_app') or receipt.get('handoff_id') != CONFIG.get('handoff_id'):
                 raise RuntimeError('DB 인계 증거가 없습니다')
-        elif mode != 'quiesce':
+        else:
             raise RuntimeError('컨테이너 작업 불일치')
         marker.write_text(json.dumps({'request_hash': request_hash, 'status': 'STARTED'}))
-        if mode == 'quiesce':
-            names = run(['docker', 'ps', '--format', '{{.Names}}']).splitlines()
-            targets = [n for n in ('petclinic-web', 'petclinic-was') if n in names]
-            if targets:
-                run(['docker', 'stop', '--time', '30', *targets], timeout=90)
-            if {'petclinic-web', 'petclinic-was'}.intersection(run(['docker', 'ps', '--format', '{{.Names}}']).splitlines()):
-                raise RuntimeError('후보 컨테이너 중단 미확인')
-            details = {'containers_stopped': True}
-        else:
-            try:
-                run(['/opt/petclinic-dr/start-dr.sh', 'app-start', incident, CONFIG['handoff_id']], timeout=600)
-            except Exception:
-                run(['docker', 'stop', '--time', '30', 'petclinic-web', 'petclinic-was'], timeout=90)
-                raise
-            details = {'was_ready': True, 'web_ready': True, 'api_read_tested': True,
-                       'api_write_tested': False, 'dns_changed': False,
-                       'db_handoff_id': CONFIG['handoff_id'],
-                       'subscription_disabled': receipt['subscription_disabled'],
-                       'workers': receipt['workers'], 'sequence_corrected': receipt['sequence_corrected'],
-                       'validation': receipt['validation']}
+        # [변경] : 사전 중단 단계는 없애고 승인된 DB 인계 이후 앱 기동만 담당한다.
+        try:
+            run(['/opt/petclinic-dr/start-dr.sh', 'app-start', incident, CONFIG['handoff_id']], timeout=600)
+        except Exception:
+            run(['docker', 'stop', '--time', '30', 'petclinic-web', 'petclinic-was'], timeout=90)
+            raise
+        details = {'was_ready': True, 'web_ready': True, 'api_read_tested': True,
+                   'api_write_tested': False, 'dns_changed': False,
+                   'db_handoff_id': CONFIG['handoff_id'],
+                   'subscription_disabled': receipt['subscription_disabled'],
+                   'workers': receipt['workers'], 'sequence_corrected': receipt['sequence_corrected'],
+                   'verification': receipt.get('verification', {})}
         output = {'status': 'ok', 'incident': incident, 'mode': mode, 'observed_at': int(time.time()), **details}
         marker.write_text(json.dumps({'request_hash': request_hash, 'output': output}))
         print(json.dumps(output))

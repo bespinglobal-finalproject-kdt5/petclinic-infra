@@ -1,170 +1,284 @@
-# DB 전용 Lambda 파일·실행 명령 · 미배포 검증 후보
+<!-- [변경] : SG 조작 없이 전용 계정 NOLOGIN·세션 종료와 콘솔 승인 흐름을 사용한다. -->
+# DB DR — AWS 콘솔에서 비교 확인·승인 후 같은 실행 계속
 
-2026-12-11 조회 기준: 기존 버지니아 DR Lambda 정상, Azure Pet-DR-vm Running, 기존 Compose·Key Vault 연동 확인. Azure DR 앱에 VM 한정 Run Command 역할 할당·재조회 완료. 새 파일은 로컬 계약 테스트만 통과했으며 클라우드 배포·격리·구독 중단·시퀀스 변경·WAS 재기동은 실행하지 않았다. 실습 DB에서 통합 검증한 뒤 운영 전환에 사용한다.
+이 문서는 **callback 승인 방식으로 수정한 코드의 배포 이후** 절차다. 코드 수정만으로 현재 배포된 Lambda·상태 머신은 바뀌지 않는다. 기존에 완료한 DR 사고를 다시 실행하지 않는다.
 
-추가 DB 서비스나 DR 업무 테이블을 생성하지 않는다. 업무 DB는 기존 AWS RDS PostgreSQL 16과 Azure PostgreSQL을 그대로 사용한다. 중복 실행 잠금은 단일 Azure DR VM의 flock·영구 실행 기록, 진행 이력은 Step Functions·Azure managed Run Command에 보관한다. VM 디스크가 소실되거나 다른 VM으로 전환하면 잠금은 승계되지 않으므로 기존 전환 상태를 조사한 뒤 복구해야 한다.
-
-## 현재 계정 기준 테스트·향후 전환
-
-현재 확인한 운영 Blue WAS는 AWS RDS에 `petclinic` 마스터 계정으로 직접 접속한다. 향후 `petclinic_app`·Proxy로 전환할 계획이나 아직 운영 적용되지 않았다. 따라서 현재 테스트 기본 차단 대상은 `petclinic` 업무 접속이다. `petclinic_app`만 차단해서는 현재 WAS 쓰기를 막을 수 없다.
-
-이 코드에서 “마스터를 막는다”는 계정 전체 NOLOGIN이 아니라 **EKS·Proxy의 DB 접속 경로 차단 + 업무 VPC(10.10.0.0/22)의 petclinic 일반 세션 종료**다. 관리 경로의 petclinic 접속과 petclinic_azure 복제 연결은 유지한다. 계정 자체는 로그인 가능하므로 관리·빌드·배치 등 다른 경로의 쓰기 중단은 별도로 확인해야 한다. 코드 수정만 완료했으며 실제 마스터 차단을 실행한 상태는 아니다.
-
-통제 DR 테스트는 가능하다. 업무 쓰기 차단 → 마지막 복제 적용·데이터 확인 → ④ 손실·격리 판단 → Azure petclinic_sub DISABLE·워커 0 → 시퀀스 보정·검증 → Azure WAS 기동 순서다. 실제 리전 장애에서 원본 조회가 실패하면 최종 일치·무손실을 증명한 것으로 처리하지 않는다.
-
-최근 Azure 실제 조회: PostgreSQL 16.15, 접속 계정 petclinic, petclinic_sub 활성·워커 1개, 원본 연결 사용자 petclinic_azure. AWS DB 내부 역할·세션 SQL 조회는 실패했으므로 로그인 속성·권한까지 검증됐다고 보고하지 않는다. petclinic_azure를 먼저 비활성화하거나 복제 연결을 종료하지 않는다. 계정을 정지하는 대신 마지막 적용 확인 후 Azure 구독만 중단한다.
-
-현재 입력:
-
-```bash
-python3 tools/operator.py prepare-input "$INCIDENT" --source-workload-user petclinic
-```
-
-WAS의 petclinic_app 전환을 실제 확인한 뒤에만 사용하는 입력:
-
-```bash
-python3 tools/operator.py prepare-input "$INCIDENT" --source-workload-user petclinic_app
-```
-
-생성된 prepare.json의 source_workload_user를 결과 보고서와 대조한다. 같은 사고번호의 기존 입력·실행 기록을 수정해 재제출하지 않는다. 계정 전체 NOLOGIN 방식은 별도 관리자·복구 수단과 RDS 권한을 먼저 검증해야 하며 현재 코드에는 포함하지 않는다.
-
-## 파일 역할
-
-- src/lambda_function.py: AWS 격리·Azure 원격 작업 요청·조회
-- src/worker.py: DB 전환·시퀀스·SQL CRUD·인계 증거
-- src/app_worker.py: 기존 후보 컨테이너 중단·기동 담당
-- src/patch_start_dr.py, src/verify_db_handoff.py: 최초 prepare에서 app-start 설치·기동 전 DB 증거 검사
-- src/probe.py: 읽기 전용 DB 조회·업무 데이터 해시
-- tools/build.py: 배포 ZIP·해시 manifest 생성
-- tools/operator.py: 실행 입력·보고서 처리
-- tools/configure_run_command_access.py: Azure DR 앱의 VM 한정 명령 권한 설정·조회
-
-`prepare`도 실제 AWS SG 규칙 제거·원본 업무 세션 종료·Azure 테스트 Web/WAS 중단을 수행한다. 조회 전용 명령이 아니다. 기존 운영 DB로 바로 연습하지 않는다. 자동 차단 범위는 기존 EKS·Proxy 경로뿐이며 관리·빌드·배치의 미래 쓰기까지 증명하지 않는다. ④에서 다른 쓰기 경로와 AWS 복구 시 재쓰기 금지 근거를 반드시 검토한다.
-
-`cutover`는 ④ 승인된 동일 증거만 사용한다. DB 담당은 구독 DISABLE → 워커 0 → 자동 ID 7개 시퀀스 보정 → 스키마·권한 검사 → owners 자동 ID SQL CRUD → ready_for_app·handoff_id 증거 생성까지만 수행한다. 상태 머신은 이 증거를 컨테이너 담당 start_app 단계로 전달하고, 컨테이너 담당이 기존 start-dr.sh app-start를 호출해 Web/WAS 기동·readiness·API 읽기를 검증한다. 사용자 API 쓰기 테스트는 포함하지 않는다. VM·Gateway 기동, DNS 전환, 역복제·복귀는 포함하지 않는다.
-
-## DB·컨테이너 담당 분리와 자동 연결
+## 전체 흐름
 
 ```text
-기존 팀원 Lambda: Azure VM·Gateway 준비 (기존 절차 유지)
-→ 컨테이너 담당 app_worker.py: quiesce에서 app-start 자동 설치·검사 후 후보 Web/WAS 중단
-→ DB 담당 worker.py: AWS 업무 쓰기 격리 확인·복제 상태 수집
-→ ④ 담당자 수동 판단·승인
-→ DB 담당 worker.py: 구독 중단·시퀀스 보정·DB CRUD
-→ DB 완료 파일의 ready_for_app=true·handoff_id 생성
-→ 상태 머신 AppHandoff가 start_app 단계로 증거 전달
-→ 컨테이너 담당 app_worker.py
-→ 기존 /opt/petclinic-dr/start-dr.sh app-start 호출
-→ verify_db_handoff.py가 증거·구독 중단 상태를 읽기 전용 재확인
-→ 기존 Compose 기동·readiness·API 검사 재사용
+Step Functions 콘솔: petclinic-dr-azure-activation에 incident_id 한 번 입력
+→ 앞단 자동: Azure VM 시작·준비 확인·Gateway 준비 확인
+→ 앞단 성공 시 StartDatabase: 같은 사고번호로 DB 상태 머신 자동 시작
+→ DB 자동: VM 사고번호 잠금·선점 기록
+→ AWS petclinic_app NOLOGIN 커밋 → 기존 일반 세션 종료 (Proxy 풀 포함)
+→ 로그인 차단·세션 0·해당 계정 미결 트랜잭션 0 확인
+→ 자동: 양쪽 DB 조회·테이블별 건수·일치 여부·불일치 목록 생성
+→ ReviewComparison: 비교 요약 표시
+→ WaitForManualComparison: 같은 실행이 RUNNING으로 대기
+→ 담당자: 비교 요약 검토
+→ 승인 전용 Lambda 콘솔: 테스트 버튼으로 approve 신호 제출
+→ 같은 실행 재개 → 전환 직전 두 항목 조회
+→ ReviewPreflight / WaitForPreflightApproval: AWS 업무 세션·Azure 복제 상태 표시
+→ 담당자: 두 항목 확인 후 stage=preflight로 별도 승인
+→ 승인 대기 중 변동 여부를 다시 확인
+→ 자동: Azure 구독 DISABLE·워커 0·구독 중단 전후 대조·시퀀스 보정
+→ 자동: 시퀀스 보정 이후 데이터 추가 대조·인계 ID 생성·검증 지표 기록
+→ ReviewAppStart / WaitForAppStartApproval: DB 완료 결과 표시·앱 기동 승인 대기
+→ 담당자: stage=app_start로 Web·WAS 기동 허락
+→ 자동: DB 인계 재검증·Azure Web/WAS 기동·readiness·API 읽기
+→ 같은 Step Functions 실행 SUCCEEDED
 ```
 
-기존 start-dr.sh failover 모드는 구독 중단·시퀀스 보정을 포함하므로 이 흐름에서는 호출하지 않는다. 새 app-start 모드는 DB 변경 SQL 없이 기존 인증·이미지·Compose 기동·검사 코드를 재사용한다. 기존 failover 모드는 보존하지만 두 경로를 혼용하지 않는다. DB가 실패하면 컨테이너 기동 단계로 넘어가지 않고, 기동 실패 시 DB를 되돌리지 않고 후보 컨테이너만 중단한다.
+수동 작업은 데이터 비교, 전환 직전 상태, Web·WAS 기동 허락의 총 세 번이다. 데이터 조회는 자동이며 별도 SQL 실행·승인 JSON 파일·토큰/해시 복사·15분 만료 제한은 없다. 대기 중에는 Lambda를 계속 실행하거나 조회 루프를 돌리지 않는다. Standard 상태 머신의 서비스 최대 실행 기간은 적용되며 무한 보존을 보장하지 않는다. 개별 Lambda·Azure 원격 작업 제한도 유지한다.
 
-현재 실제 VM 스크립트·배포된 Lambda는 변경하지 않았다. 새 자동화의 prepare 실행 시 패치를 자동 설치한다. apply만으로는 VM 파일·컨테이너·DB를 변경하지 않는다.
+**버튼은 Step Functions 화면의 사용자 정의 버튼이 아니다.** 대기와 비교 요약은 Step Functions, 승인 버튼은 별도 Lambda의 `테스트` 버튼이다. 새 cutover 실행을 시작하지 않는다. 이 버튼은 실제 DB 전환을 재개하는 운영 동작이다.
 
-## 0. 로컬 파일 저장·검사
+## 1. 시작 전 조건
 
-소스는 src/, 빌드·운영 도구는 tools/에서 관리한다. 기존 scripts/는 변경하지 않았다. 테스트 코드는 요청에 따라 제거했다.
+- AWS 계정 723926525504, 리전 us-east-1(버지니아 북부)을 사용한다.
+- DR 시작 전 일반 운영 apply·배포·자동 복구를 통제하고 복귀 검토 전까지 유지한다. Lambda 경로는 SG를 변경하지 않는다. 별도 수동 경로에서 차단한 SG는 일반 apply로 복원될 수 있다.
+- EKS WAS·Proxy는 petclinic_app 계정을 사용해야 한다. 이 계정만 NOLOGIN·세션 종료로 차단한다. 다른 관리·배치 계정과 Azure 전환 전 쓰기 통제는 담당자의 외부 운영 전제다.
+- Azure 이미지·DB와 필요한 Key Vault 인증정보를 미리 준비한다. VM 시작·Gateway 준비는 팀원 앞단 자동화가 수행한다. Azure 직접 업무 트래픽은 검증 전까지 차단한다.
+- VM 관리 ID는 pg-admin-user/password 및 aws-pg-admin-user/password를 읽어야 한다. AWS 관리자 petclinic과 복제 연결 계정 petclinic_azure는 별개다. 복제 계정은 변경하지 않는다.
+- 콘솔 사용자는 상태 머신 시작·실행 이력 조회 및 승인 Lambda InvokeFunction 권한이 필요하다. 승인 Lambda는 DB·SG·Azure 변경 권한이 없다.
+- prepare부터 실제 AWS 업무 계정 NOLOGIN·기존 세션 종료가 발생한다. AWS 앱의 DB 접근이 중단되므로 조회 전용 테스트가 아니다. SG 백업·변경과 Azure 컨테이너 사전 중단은 하지 않는다.
 
-```bash
-cd /home/mansu/Project/petclinic/petclinic-infra/infra/envs/aws-prod/db-dr-failover
-PYTHONDONTWRITEBYTECODE=1 python3 tools/build.py
+## 2. 앞단 상태 머신만 한 번 시작
+
+1. us-east-1 → Step Functions → **petclinic-dr-azure-activation** → 실행 시작.
+2. 실제 신규 사고번호(영문·숫자·하이픈 1~40자)를 정하고 실행 이름은 `사고번호-activation`으로 입력한다. 진행 중/완료된 사고번호나 VM 기록을 임의로 재사용·삭제하지 않는다.
+3. 아래 예시의 사고번호를 실제 신규 값으로 바꾼다. DB용 incident나 mode를 별도로 입력하지 않는다.
+
+```json
+{
+  "incident_id": "DR-EXAMPLE-001"
+}
 ```
 
-`tools/build.py`는 로컬 인프라 저장소의 기존 `dr-activation/dist/dr-failover-start.zip`에서 boto3·botocore 1.44.22와 의존성을 재사용한다. 팀원 Lambda 코드 자체는 복사하지 않는다. 해당 ZIP이 다른 위치라면 `python3 tools/build.py --sdk-zip /실제/기존/dr-failover-start.zip`으로 지정한다. SDK 없이 런타임 내장 boto3만 사용하는 ZIP을 만들지 않는다.
+앞단의 VM 준비·Gateway 준비가 모두 ready인 경우에만 StartDatabase가 실행된다. pending이면 앞단 조회를 기다리며 실패하면 DB는 시작하지 않는다. 팀원 Lambda의 코드·ZIP은 변경하지 않는다.
 
-## 1. 배포 전 권한·환경 준비
+자동 전달되는 DB 입력은 `incident=앞단의 incident_id`, `mode=prepare`이며 DB 실행 이름은 `사고번호-db`다. 업무 계정은 Terraform의 `db_dr_source_workload_user`(기본·허용값 petclinic_app)로 전달한다. 관리자 petclinic은 차단 대상이 아니다. 복제 계정 petclinic_azure를 넣지 않는다.
 
-아래 항목은 아직 반영하지 않았다. 권한이 없는 상태에서는 실행할 수 없다.
+**DB 상태 머신 petclinic-db-failover를 별도로 수동 시작하지 않는다.** 같은 사고번호의 실행 이름을 고정하므로 앞단을 다른 이름으로 재실행해도 기존 DB 실행을 새로 덮어쓰지 않는다. 중복 이름 충돌·응답 불명 시 새로운 이름으로 우회하지 않고 실행 이력을 조사한다.
 
-- 기존 DR 실행 역할의 OIDC subject는 유지한다. Terraform이 새 로그 스트림·서울 RDS SG 차단 권한을 추가하며 기존 정책을 덮어쓰지 않는다.
-- DB 전용 상태 머신 역할과 새 함수만 호출할 정책은 Terraform이 별도로 관리한다. 기존 VM/Gateway 상태 머신의 역할·정책은 수정하지 않는다.
-- Azure DR 앱에는 PetClinic-DR-VM-RunCommand 사용자 지정 역할을 DR VM 하나에 할당했다. VM 조회·Managed Run Command 조회/쓰기만 포함한다. VM 시작·종료·삭제 권한을 추가할 필요는 없다. 로컬 CLI 로그인 사용자의 Owner 권한과 앱 권한은 서로 다르다.
-- VM 관리 ID가 기존 Key Vault의 `pg-admin-user`, `pg-admin-password`를 읽을 수 있어야 한다. 원본 세션 종료·대조를 자동화하려면 같은 Vault에 `aws-pg-admin-user`=`petclinic`, `aws-pg-admin-password`가 별도로 필요하다. 비밀번호를 Run Command·Lambda 입력·Notion에 넣지 않는다. 없으면 원본 조회·세션 종료는 UNCONFIRMED로 보고하고 ④에서 판단한다.
-- VM·이미지는 사전에 준비한다. 기존 WAS가 자동 ID를 쓰는 실제 운영 이미지인지 팀에서 고정한다. 준비 단계는 기존 Azure 테스트 컨테이너를 중단한다. DNS는 아직 AWS를 가리키고 있어야 하며 Azure VM에 직접 업무 요청이 들어오지 않아야 한다.
-- Azure SQL은 기존 설정과 맞춘 `sslmode=require`다. 인증서 호스트 검증(`verify-full`)과 CA 배포는 별도 강화 항목이다.
+StartDatabase는 DB 실행을 비동기로 접수하고 결과의 `database.ExecutionArn`에 DB 실행 ARN을 남긴다. 앞단의 SUCCEEDED는 **VM·Gateway 준비 및 DB 시작 접수 완료**이지 전체 DR 완료가 아니다. DB 실패가 이미 끝난 앞단의 상태를 나중에 바꾸지는 않는다.
 
-```bash
-export AWS_PROFILE=petclinic-tf
-export AWS_REGION=us-east-1
-test "$(aws sts get-caller-identity --query Account --output text)" = 723926525504
+앞단 실행의 StartDatabase 결과 또는 연결된 DB 실행 링크로 **petclinic-db-failover의 해당 자식 실행**을 연다. 비교 요약·승인·최종 결과는 그 DB 실행에서 확인한다. DB 입력에는 AWS_STEP_FUNCTIONS_STARTED_BY_EXECUTION_ID로 앞단 실행 ARN도 전달해 콘솔에서 연관 관계를 확인할 수 있다. 앞단의 1800초 제한은 DB 수동 비교 대기 시간에 적용되지 않는다.
 
-# 현재 앱 권한 조회만 수행. ASSIGNED인지 확인한다.
-python3 tools/configure_run_command_access.py
-# 재구축 시 할당이 없다면 권한 담당자가 --configure로 설정한다.
+`enable_db_dr_failover=false`이면 DB 자동 연결과 시작 권한을 추가하지 않고 기존 앞단 전용 동작을 유지한다. 이 값을 이미 배포한 DB 자원을 지우는 용도로 사용하지 말고 변경 계획의 삭제 대상을 확인한다.
 
-# 비밀값이 아닌 이름만 확인한다. 누락 비밀번호는 담당자가 Key Vault 콘솔로 등록한다.
-az keyvault secret list --vault-name kv-petclinic-dr-01 --query '[].name' -o tsv
+## 3. AWS 콘솔에서 자동 비교 요약 확인
+
+**연결된 DB 실행**의 Graph view에서 `ReviewComparison`을 선택해 **Output**을 확인하거나, `WaitForManualComparison`을 선택해 **Input**을 확인한다. prepare 완료 후에도 실행 상태는 SUCCEEDED가 아니라 **RUNNING**이다.
+
+요약은 최상위 `comparison`에 있다. 웹 표가 아니라 콘솔 JSON 형태다.
+
+```json
+{
+  "incident": "DR-실제-신규사고번호",
+  "comparison": {
+    "status": "MATCH",
+    "different_tables": [],
+    "tables": [
+      {
+        "table": "owners",
+        "aws_count": 21,
+        "azure_count": 21,
+        "match": true
+      }
+    ]
+  }
+}
 ```
 
-## 1-1. app-start 자동 준비
+실제 요약은 owners, pets, roles, specialties, types, users, vet_specialties, vets, visits의 9개 테이블을 포함한다. 위 예시는 형식 안내다. 업무 행 원문·이름·전화번호·비밀번호는 요약에 넣지 않는다.
 
-별도 SSH 수동 패치는 필요 없다. prepare의 quiesce 단계가 src에 포함된 패치·검증 코드를 VM에 전달해 app-start 모드만 추가한다. 기존 start-dr.sh의 구조가 다르면 중단하고 AWS 쓰기 차단으로 넘어가지 않는다. 이 단계 자체는 DB SQL·컨테이너 기동을 하지 않는다. 준비 후 후보 Web/WAS만 중단한다. 다음 cutover 완료 후 같은 기존 스크립트의 app-start로 기동한다.
+- `MATCH`: 조회된 9개 테이블의 건수·전체 행 해시가 일치한다는 뜻이다. 무손실·다른 AWS 쓰기 경로의 완전 차단까지 증명하지는 않는다.
+- `MISMATCH`: `different_tables`와 테이블별 건수·match를 검토한다. 건수가 같아도 내용이 다르면 match=false다.
+- `UNCONFIRMED`: 원본 조회 실패·비교 자료 누락 등이므로 성공으로 간주하지 않는다. 조회하지 못한 건수 또는 해당 테이블의 match는 null이다.
+- 요약은 prepare 시점 자료다. 수동 보정한 경우 그 이후 실제 양쪽 데이터를 다시 확인해야 하며, 콘솔의 과거 요약이 자동 갱신됐다고 보지 않는다.
 
-## 2. Terraform 관리 경계 · 현재는 코드만 구성
+## 4. 승인 전용 Lambda의 테스트 버튼
 
-루트 `../db-dr-failover.tf`는 aws.us_east_1을 사용하며 기본 활성화 값은 true다. 별도 IAM 정책 JSON 입력은 제거했다. 필요한 추가 정책은 모듈에서 직접 정의한다. 소스와 ZIP·manifest가 불일치하면 plan이 중단된다. 로컬 입력에는 기존 공유 PROD 설정과 확인된 Azure ID를 사용한다. 공유 S3 입력 파일은 변경하지 않았다.
+1. **같은 대기 중 실행**의 실행 ARN을 복사한다. 상태 머신 ARN이 아니라 `...:execution:petclinic-db-failover:...` 형식이다.
+2. us-east-1 → Lambda → `petclinic-db-failover-approval` → `테스트`.
+3. 아래 테스트 이벤트를 만들고 실제 실행 ARN으로 바꾼다. 팀 전체에 공유하는 테스트 이벤트 대신 개인 이벤트를 사용한다.
 
-관리 자원: DB Lambda, 전용 CloudWatch 로그 그룹, 기존 Lambda 역할에 추가하는 DB 전용 정책, 전용 Step Functions 역할·호출 정책·상태 머신. 기존 dr_activation 역할 출력만 참조해 OIDC subject를 유지한다. 별도 Lambda 역할·Azure 앱·DynamoDB·PostgreSQL 업무 테이블은 생성하지 않는다.
+```json
+{
+  "execution_arn": "arn:aws:states:us-east-1:723926525504:execution:petclinic-db-failover:실제-실행이름",
+  "decision": "approve"
+}
+```
 
-RDS 주소와 RDS·EKS·Proxy SG ID는 Terraform의 실제 리소스 출력에서 받아 Lambda 환경변수로 전달한다. 기존 환경변수 JSON과 고정 SG ID를 복사하지 않는다. ZIP은 tools/build.py로 사전 빌드하며 Terraform은 dist/db-failover.zip의 체크섬으로 변경을 감지한다. ZIP 생성은 클라우드 배포가 아니다.
+4. 비교를 마쳤으면 `테스트`를 한 번 누른다. 이 호출이 실제 승인 신호다. 별도 cutover 실행은 만들지 않는다.
+
+승인 함수는 해당 상태 머신의 현재 대기 실행인지 확인하고, 실행 이력에서 callback 토큰을 찾아 SendTaskSuccess를 호출한다. 담당자는 토큰을 볼 필요가 없고 함수 응답에도 토큰을 출력하지 않는다. 승인은 상태 머신 이력과 Lambda 호출 기록으로 조사한다. 승인 결과의 decision_request_id는 Lambda 요청 ID이지 담당자 신원을 대신하는 전자서명은 아니다.
+
+정상 응답의 `status=resume_requested`는 재개 요청 성공이지 전체 전환 완료가 아니다. 원래 Step Functions 실행으로 돌아가 진행을 확인한다. 같은 ARN으로 다시 승인하지 않는다.
+
+확인만 하고 싶으면 `decision`을 `inspect`로 바꾼다. 요약을 반환하지만 실행을 재개하지 않는다. 거절하려면 `reject`로 바꾼다. 거절 시 같은 실행은 ComparisonRejected에서 실패 종료하며 구독을 자동 복원하지 않는다. 이 경로는 SG를 변경하지 않는다.
+
+이미 종료된 실행, 다른 상태 머신/계정의 실행, 아직 비교 대기 단계가 아닌 실행, 이미 처리된 callback은 거부된다. 15분 안에 승인해야 하는 제한은 없지만 무기한 대기를 운영 약속으로 삼지는 않는다.
+
+## 5. 이후 자동 전환과 결과
+
+첫 승인 후 ComparisonDecision → BuildPreflightRequest → RunDbStep(preflight) → ReviewPreflight → WaitForPreflightApproval에서 다시 대기한다. 두 번째 승인 후 PreflightDecision → BuildCutoverRequest → RunDbStep(cutover) → ReviewAppStart → WaitForAppStartApproval에서 앱 기동 허락을 기다린다. 세 번째 승인 후 AppStartDecision → AppHandoff로 이어진다.
+
+- 승인 후 동일 계정 OID·NOLOGIN·petclinic_app 일반 세션 0·해당 계정 미결 트랜잭션 0을 재검증한다. AWS 접근 실패나 차단 해제는 Azure 구독 변경 전에 중단한다.
+- 수동 보정 후에는 현재 Azure 스냅샷을 기준으로 구독 중단·시퀀스 보정 과정의 무결성을 검사한다. 과거 prepare의 불일치 해시를 승인 필수 조건으로 재사용하지 않는다.
+- 구독 중단 도중 데이터·복제 오류 통계가 변하거나 구독 중단·시퀀스 보정·데이터 대조·앱 기동이 실패하면 자동 중단한다.
+- psql로 조사했다면 연결을 종료해 작업 충돌을 방지한다. 관리자 조사 연결을 강제 종료하지 않으며 petclinic_app 세션만 차단·검증한다.
+
+최종 SUCCEEDED 후 실행 Output의 `evidence.remote`에서 아래 항목을 확인한다.
+
+| 항목 | 기대값 |
+| --- | --- |
+| subscription_disabled | true |
+| workers | 0 |
+| sequence_corrected | true |
+| verification.subscription_stop.status | PASSED |
+| verification.after_sequence.status | PASSED |
+| verification.automatic_crud_tested / verification.schema_checks_performed | false |
+| was_ready / web_ready / api_read_tested | true |
+| api_write_tested | false（자동 API 쓰기 검증 생략） |
+| dns_changed | false |
+| account_fence.status | ACCOUNT_FENCED |
+| account_fence.login_disabled | true |
+| account_fence.sessions / account_fence.prepared_transactions | 0 |
+
+앱 기동 후 자동 API 쓰기 검증은 수행하지 않는다. 자동 DB 직접 SQL CRUD와 스키마·제약조건·시퀀스 권한 사전 검사는 수행하지 않는다. 시퀀스 보정·데이터 대조와 앱 readiness·API 조회는 유지한다.
+
+담당자는 Azure 접속 경로의 화면에서 직접 데이터를 등록하고 목록·상세에 표시되는지 확인한다. 화면에서 등록한 데이터는 자동 삭제하지 않는다. 외부 Gateway·DNS·사용자 트래픽 전환은 별도다.
+
+## 전환 직전 상태 확인·두 번째 승인
+
+[변경] : Graph view의 ReviewPreflight Output 또는 WaitForPreflightApproval Input의 preflight를 확인한다. 두 항목만 포함한다.
+
+1. aws: petclinic_app의 일반 세션·해당 계정의 미결 트랜잭션 0. 기존 NOLOGIN과 계정 신원 확인도 이 차단 확인에 포함한다. 관리자·복제 계정은 종료하지 않는다.
+2. azure: petclinic_sub 활성 상태·publication 범위·9개 복제 테이블의 초기 동기화 완료(state=r).
+
+preflight 조회 자체는 읽기 전용이다. 데이터 스냅샷을 생성하거나 구독 중단·시퀀스 변경·앱 기동을 하지 않는다. 확인 실패 시 자동 중단하고 승인 대기로 넘어가지 않는다. 계정 최초 차단은 앞선 prepare에서만 수행한다.
+
+같은 승인 Lambda petclinic-db-failover-approval에 새 테스트 이벤트로 제출한다. 첫 번째 승인과 execution_arn은 같고 stage만 다르다.
+
+```json
+{
+  "execution_arn": "현재 대기 중인 실행 ARN",
+  "decision": "approve",
+  "stage": "preflight"
+}
+```
+
+첫 번째 데이터 비교 승인은 stage=comparison(생략 시 기본값)이다. 두 번째에는 stage=preflight가 필수다. 첫 번째 승인 요청을 재전송해 두 번째 단계를 승인할 수 없다. decision=inspect는 현재 단계·조회 결과를 반환하고 재개하지 않는다. reject는 현재 단계에서 실패 종료하며 LOGIN·구독을 자동 복원하지 않는다.
+
+내부 preflight_id는 같은 사고의 조회 결과를 연결하는 값이며 상태 머신이 자동 전달한다. 사람이 복사하거나 입력하지 않는다. 추가 15분 만료는 없다. 승인 대기 중 상태가 변했을 수 있으므로 cutover 직전 같은 두 항목을 다시 확인한다. 재확인 실패 시 구독 변경 전에 중단한다. 기존 cutover 내부의 데이터 보존 검증과 앱 기동 직전 DB 인계 검사는 별개로 유지한다.
+
+## DB 전환 완료 후 Web·WAS 기동 허락
+
+[변경] : DB cutover 성공만으로 앱을 기동하지 않는다. Step Functions의 ReviewAppStart Output 또는 WaitForAppStartApproval Input에서 app_start를 확인한다. ready_for_app, subscription_disabled=true, workers=0, sequence_corrected=true 및 검증 보고서를 표시한다. was_started=false는 이 실행에서 아직 앱 기동 명령을 실행하지 않았다는 뜻이지, 외부에서 기동한 컨테이너가 없음을 조사한 결과는 아니다.
+
+같은 petclinic-db-failover-approval Lambda 콘솔에서 다음 테스트 이벤트를 실행한다.
+
+```json
+{
+  "execution_arn": "현재 대기 중인 실행 ARN",
+  "decision": "approve",
+  "stage": "app_start"
+}
+```
+
+승인 이후 AppHandoff → RunDbStep(start_app)에서 기존 앱 담당 코드가 DB 인계 ID와 완료 기록을 확인하고 verify_db_handoff.py로 실제 구독 중단·워커 0 상태를 재검사한 뒤 기존 app-start 경로로 Web·WAS를 기동한다. 기존 readiness·API 읽기 확인은 유지하며 자동 API 쓰기 테스트는 하지 않는다.
+
+첫 comparison·두 번째 preflight 승인 이벤트는 이 단계에 사용할 수 없다. decision=inspect는 현재 대기 결과만 보여주고 기동하지 않는다. stage=app_start와 reject를 제출하면 앱 기동 경로로 진행하지 않으며 이미 끝난 DB 전환·구독·AWS 계정을 자동 원복하지 않는다. 새로운 Lambda를 별도로 만들지 않고 기존 승인 함수를 재사용한다. 이 코드는 운영 미배포다.
+
+CLI는 operator.py continue에 --stage app_start 또는 continue.ps1에 -Stage app_start를 사용한다. 결과는 app_start-decision.json으로 분리한다. 내부 handoff_id는 상태 머신이 자동 전달하므로 복사해 입력하지 않는다.
+
+## CLI를 사용하는 경우의 대체 승인
+
+새 cutover 실행을 시작하는 옛 continue 입력은 더 이상 사용하지 않는다. Python 도구도 대기 중인 같은 실행의 ARN을 받아 승인 Lambda를 호출한다.
+
+```powershell
+python 'C:\실제저장소\infra\envs\aws-prod\db-dr-failover\tools\operator.py' continue '실제-대기-실행-ARN' --profile my-prod-login
+```
+
+PowerShell 도구도 같은 동작이다. 둘 중 하나만 사용하며 콘솔 승인과 중복 제출하지 않는다.
+
+```powershell
+& 'C:\실제저장소\infra\envs\aws-prod\db-dr-failover\tools\continue.ps1' -ExecutionArn '실제-대기-실행-ARN' -Profile my-prod-login
+```
+
+CLI 두 번째 승인은 operator.py continue 실행에 --stage preflight를 붙이거나 continue.ps1에 -Stage preflight를 지정한다. 결과는 preflight-decision.json에 저장된다. 첫 번째 comparison-decision.json과 모두 결과 기록이지 수동 승인 파일이 아니다. 파일이 이미 있거나 제출 결과가 불명확하면 삭제 후 재제출하지 말고 실행 상태를 조사한다.
+
+## 배포·기존 사고·실패·복귀
+
+- 이번 변경은 새 승인 Lambda·전용 IAM 역할/정책·로그 그룹을 추가하고 기존 DB Lambda와 상태 머신 정의를 갱신한다. 앞단 상태 머신에는 StartDatabase를 연결하고 실행 역할에 해당 DB 상태 머신만 StartExecution할 수 있는 권한을 추가한다. DB·VPN·EKS·RDS Secret을 생성·변경하는 코드가 아니다. 실제 plan은 별도로 검토한다. 전체 모듈 참조는 validate로 검사하고 앞단 연결은 mock AWS provider 테스트로 검증한다. 운영 apply·실제 자식 실행은 로컬 테스트에 포함되지 않는다.
+- 기존 실행은 시작 당시의 상태 머신 정의를 사용한다. 새 callback 흐름은 새 정의로 시작한 실행부터 적용된다. 이미 끝난 DR을 새 이름으로 다시 실행하지 않는다.
+- 기존 VM prepare·active-incident 기록과 과거 실행에서 생성한 SG 백업을 삭제하지 않는다. 완료된 사고의 재사용·신규 사고 준비는 별도 복귀/재구축 절차다.
+- 실패 시 구독·시퀀스 자동 롤백은 없다. 이 Lambda 경로는 SG를 변경하지 않는다. Step Functions 이력, Lambda 로그, Azure Run Command와 VM /var/lib/petclinic-db-dr/ 기록을 함께 조사한다.
+- callback 승인에는 SendTaskSuccess가 필요하다. AWS가 해당 작업의 리소스별 권한 범위를 지원하지 않아 Resource=*를 사용하되 리전을 제한한다. 이력 조회 권한과 코드의 실행 ARN 검증은 이 상태 머신으로 제한한다.
+- 상태 이력에는 민감한 callback 토큰이 포함된다. 대기 중 실행 이력 전체를 공개 문서·채팅에 공유하지 않는다. 콘솔의 비교 요약만 공유한다.
+- 승인 함수에는 함수 URL·공개 API를 만들지 않는다. 콘솔/CLI의 인증된 InvokeFunction 호출만 사용한다.
+- DR 중 일반 aws-prod apply·자동 배포를 통제한다. 외부에서 AWS 쓰기를 막은 설정이 apply로 풀리지 않도록 계획을 검토한다.
+- Azure 쓰기 개시 후 AWS SG 복원·구독 ENABLE·DNS 복귀는 별도 Failback이다.
+
+## 로컬 검증
 
 ```bash
-# 인프라 저장소 루트에서 수행하는 로컬 검사만 예시로 표시한다.
-terraform fmt -check -recursive infra
-terraform -chdir=infra/envs/aws-prod get
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s infra/envs/aws-prod/db-dr-failover/tests -v
+python3 infra/envs/aws-prod/db-dr-failover/tools/build.py
 terraform -chdir=infra/envs/aws-prod validate
+# 앞단 모듈을 별도의 backend 없는 테스트 환경에 초기화한 뒤 mock provider 테스트
+# 테스트 원본: infra/envs/aws-prod/dr-activation/tests/db_handoff.tftest.hcl
 ```
 
-aws lambda create-function / update-function-code / create-state-machine 같은 수동 배포 명령은 사용하지 않는다. 배포가 별도로 승인된 때에만 운영 공유 입력·서비스 state로 루트 모듈의 활성화·변경 계획을 검토한다. 하위 모듈에서 독립 apply를 하지 않는다. Terraform 배포는 상태 머신 실행·DB 전환을 자동 시작하지 않는다.
+로컬 검증·빌드는 승인 함수 호출·배포·DB 전환을 실행하지 않는다. PowerShell의 실제 Windows 실행과 Lambda/Step Functions callback 통합은 별도 검증 대상이다.
 
-모듈을 제거하거나 활성화 값을 false로 바꾸면 해당 자동화 자원·추가 정책이 제거될 수 있으나 DB·구독·SG의 런타임 변경을 자동 복원하지는 않는다. VM 실행 기록의 보존·복구는 별도 운영 범위다.
 
-## 3. ②·③ 자동 실행 — 실제 차단이 발생함
+## 콘솔에서 계정 차단 확인
 
-```bash
-export DB_DR_SM='arn:aws:states:us-east-1:723926525504:stateMachine:petclinic-db-failover'
-export INCIDENT="DR-$(date -u +%Y%m%d-%H%M%S)"
-python3 tools/operator.py prepare-input "$INCIDENT" --source-workload-user petclinic
+ReviewComparison Output의 aws_write_fence에서 role=petclinic_app, status=ACCOUNT_FENCED, login_disabled=true, sessions=0, prepared_transactions=0, sg_changed=false를 확인한 뒤 승인 Lambda를 실행한다. 계정 차단 자체는 원격 worker가 관리자 연결로 수행하며 승인 Lambda는 SQL·SG를 변경하지 않는다.
 
-aws stepfunctions start-execution --state-machine-arn "$DB_DR_SM" \
-  --name "$INCIDENT-prepare" --input file://prepare.json > prepare-execution.json
+승인 거절·원격 실패 시 자동 LOGIN 원복은 없다. 기록은 /var/lib/petclinic-db-dr/<사고번호>-aws-account-before.json에 보존한다. 복귀는 데이터 정합성 확인 뒤 별도 수행하며 일반 Terraform apply만으로 역할을 LOGIN으로 되돌리지 않는다. 기존 SG 방식 사고 기록을 새 방식으로 재사용하지 않는다.
 
-# 실행이 SUCCEEDED인지 확인한다. RUNNING이면 기다린 뒤 다시 조회한다.
-aws stepfunctions describe-execution \
-  --execution-arn "$(python3 tools/operator.py execution-arn prepare-execution.json)" \
-  > prepare-result.json
-python3 tools/operator.py approval prepare-result.json
+
+### 데이터 비교 요약 범위
+
+[변경] : 콘솔의 comparison은 AWS·Azure 각각의 행 수, 테이블별 일치 여부, 불일치 테이블 목록 세 가지로 제한한다. status는 이 결과의 전체 요약(MATCH/MISMATCH/UNCONFIRMED)이다. SHA-256은 내부 내용 비교에만 사용하며 요약에 원문 해시는 표시하지 않는다. 건수가 같아도 내용이 다르면 불일치다. 조회 실패·누락은 match=null/UNCONFIRMED이며 일치로 간주하지 않는다.
+
+계정 차단 결과는 ReviewComparison Output의 aws_write_fence에 별도로 표시한다. 원본·복제 메타데이터는 비교 요약에서 제외하지만 내부 진단·구독 상태·전환 무결성 검사에는 유지한다. 승인 대기 상태에는 원본 prepare 전체를 복사하지 않는다. 기존 실행 이력과 VM 진단 기록에는 내부 조회 증거가 남을 수 있다.
+
+
+## 전환 검증을 Lambda 콘솔에서 확인
+
+[변경] : 별도 화면을 만드는 대신 Lambda 콘솔 → 모니터링 → CloudWatch 로그에서 db_dr_verification JSON 이벤트를 확인한다. 함수는 petclinic-db-failover, 로그 그룹은 /aws/lambda/petclinic-db-failover다. incident로 해당 사고를 구분한다. Step Functions RunDbStep(cutover) Output의 evidence.remote.verification과 최종 앱 결과에도 같은 보고서가 포함된다.
+
+```json
+{
+  "event": "db_dr_verification",
+  "incident": "신규사고번호",
+  "mode": "cutover",
+  "status": "ok",
+  "handoff_id": "자동 생성된 내부 인계 ID",
+  "verification": {
+    "subscription_stop": {
+      "status": "PASSED",
+      "workers_before": 1,
+      "workers_after": 0,
+      "subscription_disabled": true,
+      "errors_before": {"apply_error_count": 2, "sync_error_count": 0},
+      "errors_after": {"apply_error_count": 2, "sync_error_count": 0},
+      "error_delta": {"apply_error_count": 0, "sync_error_count": 0},
+      "error_stats_unchanged": true,
+      "data_unchanged": true,
+      "tables": [{"table": "owners", "before_count": 22, "after_count": 22, "match": true}],
+      "different_tables": []
+    },
+    "after_sequence": {"status": "PASSED", "data_unchanged": true, "tables": [], "different_tables": []},
+    "automatic_crud_tested": false,
+    "schema_checks_performed": false
+  }
+}
 ```
 
-원본 접근이 불가해도 Azure 증거는 수집한다. `UNCONFIRMED`는 격리 성공이 아니다. Azure VM `/var/lib/petclinic-db-dr/active-incident`은 다른 사고번호·PC의 중복 전환을 막으며 완료·실패 후에도 남는다. 이미 시작한 작업을 새 사고번호로 반복 실행하거나 잠금을 지우지 않는다.
-
-## 4. 데이터 손실 범위 판단 — 유일한 수동 승인
-
-`prepare-result.json`의 source·network·tables_match·zero_loss_proven·Azure origin·오류 통계·마지막 메시지 기록을 검토한다. 마지막 수신 시각만으로 데이터 손실량·무손실을 단정하지 않는다. 원본 접근 불가라면 최종 대조 불가와 AWS 재쓰기 위험을 기록한다.
-
-생성된 `cutover.json`의 `approval.reviewed_by`, `loss_assessment`, `source_fence_evidence`를 실제 검토 내용으로 채운다. 수용 결정 후에만 `accept_data_loss_and_split_brain_risk`를 true로 바꾼다. 증거 해시는 수정하지 않는다. 승인 입력은 실행 권한 보유자의 StartExecution 호출과 CloudTrail·상태 머신 이력으로 감사한다. 별도 전자서명 인증 서비스는 아니다.
-
-증거는 15분 이내만 유효하다. 만료·오류 시 입력 시각을 위조하거나 기록을 삭제하지 말고 담당자가 실제 상태를 조사한다.
-
-```bash
-# cutover.json은 편집기로 위 4개 승인 필드만 작성한다.
-aws stepfunctions start-execution --state-machine-arn "$DB_DR_SM" \
-  --name "$INCIDENT-cutover" --input file://cutover.json > cutover-execution.json
-```
-
-## 5. DB 완료 → 기존 Web/WAS 기동 자동 연결 결과 조회
-
-```bash
-aws stepfunctions describe-execution \
-  --execution-arn "$(python3 tools/operator.py execution-arn cutover-execution.json)" \
-  > cutover-result.json
-python3 tools/operator.py result cutover-result.json
-```
-
-`SUCCEEDED`와 결과의 subscription_disabled·workers=0·sequence_corrected·validation.generated_id·was_ready를 확인한다. 테이블 행 CRUD는 삭제하고 커밋하지만 시퀀스 사용으로 번호 공백은 남는다. 업무 데이터·시퀀스 변경이 없는 테스트가 아니다. DNS 변경은 팀원 절차로 별도 인계한다.
-
-실패·타임아웃 시 SG·구독·시퀀스를 자동 복원하지 않는다. VM `/var/lib/petclinic-db-dr/`의 사고번호별 JSON 기록·Azure managed Run Command `dbdr-<소문자 사고번호>-prepare|cutover` 상태를 확인한다. `subenabled`와 복제 워커·WAS 실행 상태를 직접 조사한다. 임의 잠금 삭제·같은 요청 재제출·구독 ENABLE·AWS SG 복원은 금지한다. 원본·Azure 데이터 정합성을 확인한 별도 복귀 절차가 필요하다.
-
-DR 실행으로 제거한 SG 규칙은 일반 aws-prod Terraform 배포에서 다시 생성될 수 있다. DR 실행 중에는 일반 운영 apply를 반복하지 말고, AWS 복귀 시점의 쓰기 차단·데이터 정합성을 별도 검토한다.
+위 숫자와 tables 목록은 형식 예시다. 실제 보고서는 9개 테이블을 두 대조 단계에 모두 포함한다. 오류 통계는 누적값이 0인지가 아니라 전후 변화 여부를 확인한다. 시퀀스 보정 후 내용이 달라지면 실패 처리하고 인계 ID를 생성하지 않는다. 실패·타임아웃 시 확보한 단계 지표는 FAILED/PENDING/NOT_RUN으로 구분한다. 원격 출력에 검증 보고서가 없으면 상세 지표를 확인했다고 간주하지 않는다.

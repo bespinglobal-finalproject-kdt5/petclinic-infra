@@ -11,23 +11,24 @@ exec(compile(PROBE, "<db-probe>", "exec"), probe)
 command, sql = probe["command"], probe["sql"]
 inspect = probe["inspect"]
 ROOT = Path("/var/lib/petclinic-db-dr")
+VERIFICATION = {}
 
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def approved_prepare(incident, approval):
+def confirmed_prepare(incident, comparison_confirmed):
+    if comparison_confirmed is not True:
+        raise RuntimeError("수동 DB 데이터 비교 완료 신호가 필요합니다")
     prepared = json.loads((ROOT / (incident + "-prepare")).read_text())["output"]
-    evidence = {"observed_at": prepared["observed_at"], "network": prepared["network"], "remote": prepared}
-    if not isinstance(approval, dict) or approval.get("evidence_sha256") != digest(evidence):
-        raise RuntimeError("④ 검토 증거 해시 불일치")
-    if time.time() - prepared["observed_at"] > 900:
-        raise RuntimeError("④ 검토 증거 만료")
-    if any(not approval.get(k) for k in ("reviewed_by", "loss_assessment", "source_fence_evidence")):
-        raise RuntimeError("④ 판단·AWS 재쓰기 차단 근거 누락")
-    if approval.get("accept_data_loss_and_split_brain_risk") is not True:
-        raise RuntimeError("④ 승인 없음")
+    if (prepared.get("status") != "ok" or prepared.get("incident") != incident
+            or prepared.get("mode") != "prepare"):
+        raise RuntimeError("같은 사고번호의 prepare 완료 기록이 없습니다")
+    fence = prepared.get("account_fence", {})
+    if fence.get("status") != "ACCOUNT_FENCED" or fence.get("role") != "petclinic_app":
+        raise RuntimeError("같은 사고번호의 업무 계정 차단 완료 기록이 없습니다")
+    # 데이터 비교는 담당자가 수행한다. 보정 전 스냅샷·승인 만료 시간은 사용하지 않는다.
     return prepared
 
 
@@ -41,34 +42,123 @@ def env_for(host, user, password):
                 PGUSER=user, PGPASSWORD=password, PGSSLMODE="require", PGCONNECT_TIMEOUT="8")
 
 
-def source_session_sql(workload_user):
-    if workload_user not in ("petclinic", "petclinic_app"):
-        raise ValueError("검토하지 않은 업무 계정입니다")
-    # 공유 마스터의 관리 접속·복제 접속은 제외하고 업무 VPC 세션만 종료한다.
-    return ("SELECT coalesce(json_agg(pg_terminate_backend(pid,5000)),'[]'::json) "
-            "FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() "
-            "AND backend_type='client backend' AND usename='" + workload_user + "' "
-            "AND client_addr <<= inet '10.10.0.0/22';")
+def source_env():
+    # [변경] : 차단 명령은 관리자 연결로만 실행하고 대상 계정은 petclinic_app으로 고정한다.
+    if CONFIG.get("source_workload_user", "petclinic_app") != "petclinic_app":
+        raise RuntimeError("차단 대상은 petclinic_app만 허용합니다")
+    env = env_for(CONFIG["source_db_host"],
+                  secret("aws-pg-admin-user"), secret("aws-pg-admin-password"))
+    if env["PGUSER"] != "petclinic":
+        raise RuntimeError("원본 관리자 불일치")
+    return env
 
 
-def source_check():
-    # 리전 장애·관리자 Secret 미준비는 성공이 아니라 격리 미확인으로 기록한다.
+def account_state(env):
+    return sql("""
+SELECT json_build_object(
+ 'database',current_database(),'admin',current_user,
+ 'role',(SELECT json_build_object('name',rolname,'oid',oid,'can_login',rolcanlogin,
+   'privileged',rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls
+     OR pg_has_role(oid,'rds_superuser','MEMBER') OR pg_has_role(oid,'petclinic','MEMBER'))
+   FROM pg_roles WHERE rolname='petclinic_app'),
+ 'sessions',(SELECT count(*) FROM pg_stat_activity
+   WHERE usename='petclinic_app' AND backend_type='client backend' AND pid<>pg_backend_pid()),
+ 'prepared_transactions',(SELECT count(*) FROM pg_prepared_xacts WHERE owner='petclinic_app'));
+""", env)
+
+
+def checked_account(state):
+    role = state.get("role")
+    if (state.get("database") != "petclinic" or state.get("admin") != "petclinic" or
+            not role or role.get("name") != "petclinic_app" or role.get("privileged") is not False):
+        raise RuntimeError("AWS 업무 계정 신원·권한 확인 실패")
+    return role
+
+
+def fence_account(*, terminate):
+    env = source_env()
+    state = account_state(env)
+    role = checked_account(state)
+    # [변경] : 승인 후에는 같은 사고에서 차단한 계정 OID인지도 확인한다.
+    path = ROOT / (CONFIG["incident"] + "-aws-account-before.json")
+    if path.exists():
+        original = json.loads(path.read_text())
+        if original.get("oid") != role["oid"] or original.get("name") != "petclinic_app":
+            raise RuntimeError("기록된 업무 계정과 현재 계정이 다릅니다")
+    elif not terminate:
+        raise RuntimeError("같은 사고번호의 업무 계정 차단 기록이 없습니다")
+    else:
+        # [변경] : 최초 LOGIN 상태를 보존하되 실패·거절 시 자동 LOGIN 복원은 하지 않는다.
+        with path.open("x") as file:
+            json.dump(role, file)
+    if terminate:
+        if role["can_login"]:
+            # [변경] : NOLOGIN을 먼저 커밋해야 세션 종료 뒤 Proxy가 새 DB 연결을 만들지 못한다.
+            if sql("BEGIN; ALTER ROLE petclinic_app NOLOGIN; COMMIT; SELECT to_json(true);",
+                   env, write=True) is not True:
+                raise RuntimeError("AWS 업무 계정 로그인 차단 미확인")
+        for attempt in range(5):
+            # [변경] : IP 필터 없이 전용 계정의 모든 일반 세션을 종료해 Proxy 풀도 포함한다.
+            terminated = sql("SELECT coalesce(json_agg(pg_terminate_backend(pid,5000)),'[]'::json) "
+                "FROM pg_stat_activity WHERE usename='petclinic_app' "
+                "AND backend_type='client backend' AND pid<>pg_backend_pid();", env, write=True)
+            if any(value is not True for value in terminated):
+                raise RuntimeError("AWS 업무 계정 세션 종료 미확인")
+            state = account_state(env)
+            current = checked_account(state)
+            if current["oid"] != role["oid"] or current["can_login"]:
+                raise RuntimeError("AWS 업무 계정 차단 상태가 변경됐습니다")
+            if state["sessions"] == 0:
+                break
+            if attempt < 4:
+                time.sleep(1)
+    current = checked_account(state)
+    if (current["can_login"] or state["sessions"] != 0 or
+            state["prepared_transactions"] != 0):
+        raise RuntimeError("AWS 업무 계정 차단·잔여 세션·미결 트랜잭션 확인 실패")
+    return {"status": "ACCOUNT_FENCED", "role": "petclinic_app", "role_oid": current["oid"],
+            "login_disabled": True, "sessions": 0, "prepared_transactions": 0,
+            "observed_at": int(time.time()), "scope": "PETCLINIC_APP_ONLY",
+            "replication_user_preserved": "petclinic_azure", "sg_changed": False}
+
+
+def transition_checks(env):
+    # [변경] : 사람에게 보여 줄 전환 직전 검사는 AWS 업무 세션과 Azure 복제 상태 두 묶음이다.
+    aws = fence_account(terminate=False)
+    subscription = sql("SELECT row_to_json(x) FROM (SELECT oid,subname,subenabled,subpublications "
+        "FROM pg_subscription WHERE subname='petclinic_sub' "
+        "AND subdbid=(SELECT oid FROM pg_database WHERE datname=current_database())) x;", env)
+    relations = sql("SELECT coalesce(json_agg(x),'[]'::json) FROM ("
+        "SELECT n.nspname AS schema,c.relname AS table,r.srsubstate AS state "
+        "FROM pg_subscription_rel r JOIN pg_subscription s ON s.oid=r.srsubid "
+        "JOIN pg_class c ON c.oid=r.srrelid JOIN pg_namespace n ON n.oid=c.relnamespace "
+        "WHERE s.subname='petclinic_sub' AND s.subdbid="
+        "(SELECT oid FROM pg_database WHERE datname=current_database()) ORDER BY c.relname) x;", env)
+    if not subscription:
+        raise RuntimeError("Azure 복제 구독이 없습니다")
+    azure = {"subscription": subscription, "relations": relations}
+    target_gate(azure, True)
+    return {"aws": aws, "azure": azure}
+
+
+def confirmed_preflight(incident, confirmed, handoff):
+    # [변경] : 두 번째 승인 없이 cutover를 직접 호출하거나 다른 조회 결과를 재사용하지 못하게 한다.
+    if confirmed is not True:
+        raise RuntimeError("전환 직전 상태 승인이 필요합니다")
+    record = json.loads((ROOT / (incident + "-preflight")).read_text())["output"]
+    if (record.get("status") != "ok" or record.get("incident") != incident or
+            record.get("mode") != "preflight" or not handoff or record.get("preflight_id") != handoff):
+        raise RuntimeError("같은 사고번호의 전환 직전 상태 기록이 일치하지 않습니다")
+    return record
+
+
+def source_snapshot():
+    # [변경] : 계정 차단 완료 후 데이터 비교용 읽기 전용 스냅샷을 조회한다.
     try:
-        env = env_for(CONFIG["source_db_host"],
-                      secret("aws-pg-admin-user"), secret("aws-pg-admin-password"))
-        if env["PGUSER"] != "petclinic":
-            raise RuntimeError("원본 관리자 불일치")
-        workload_user = CONFIG.get("source_workload_user", "petclinic")
-        terminated = sql(source_session_sql(workload_user), env, write=True)
-        if any(done is not True for done in terminated):
-            raise RuntimeError("일부 업무 세션 종료 미확인")
+        env = source_env()
         result = inspect(env, "aws")
-        return {"status": "QUIET_AT_OBSERVATION" if not result["client_sessions"] and not result["prepared_transactions"]
-                else "UNCONFIRMED", "tables": result["tables"],
-                "prepared_transactions": result["prepared_transactions"],
-                "client_sessions": len(result["client_sessions"]),
-                "workload_user": workload_user, "role_login_changed": False,
-                "scope": "WAS_NETWORK_AND_SESSIONS_ONLY", "replication_user_preserved": "petclinic_azure"}
+        return {"status": "OBSERVED", "tables": result["tables"],
+                "replication_user_preserved": "petclinic_azure"}
     except Exception:
         return {"status": "UNCONFIRMED", "reason": "원본 SQL·VPN·Key Vault 자격증명 접근 확인 필요"}
 
@@ -84,6 +174,25 @@ def target_gate(value, enabled):
         raise RuntimeError("초기 동기화 미완료")
     if not enabled and value["workers"] != 0:
         raise RuntimeError("복제 워커가 남아 있습니다")
+
+
+def comparison_summary(source, azure):
+    # [변경] : 해시는 내부 일치 판정에만 사용하고 콘솔에는 건수·일치 여부·불일치 목록만 표시한다.
+    aws_tables = source.get("tables", {})
+    azure_tables = azure.get("tables", {})
+    tables = []
+    for name in probe["TABLES"]:
+        aws_row, azure_row = aws_tables.get(name), azure_tables.get(name)
+        complete = all(isinstance(row, dict) and isinstance(row.get("count"), int)
+                       and isinstance(row.get("sha256"), str) for row in (aws_row, azure_row))
+        tables.append({"table": name,
+                       "aws_count": aws_row.get("count") if aws_row else None,
+                       "azure_count": azure_row.get("count") if azure_row else None,
+                       "match": aws_row == azure_row if complete else None})
+    status = ("UNCONFIRMED" if any(row["match"] is None for row in tables) else
+              "MATCH" if all(row["match"] for row in tables) else "MISMATCH")
+    return {"status": status, "tables": tables,
+            "different_tables": [row["table"] for row in tables if row["match"] is False]}
 
 
 def sequence_sql():
@@ -121,48 +230,33 @@ SELECT to_json(true);
 """
 
 
-def validate_schema(env):
-    result = sql("SELECT json_build_object('invalid_constraints',(SELECT count(*) FROM pg_constraint c "
-        "JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace "
-        "WHERE n.nspname='public' AND NOT c.convalidated),'prepared',"
-        "(SELECT count(*) FROM pg_prepared_xacts WHERE database=current_database()),"
-        "'tables',(SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND "
-        "table_name IN ('owners','pets','roles','specialties','types','users','vet_specialties','vets','visits')));", env)
-    if result != {"invalid_constraints": 0, "prepared": 0, "tables": 9}:
-        raise RuntimeError("스키마·제약조건·미결 트랜잭션 확인 실패")
-    # ID 기본값이 소유 시퀀스에 연결돼 있어야 자동 ID 검증 범위에 포함한다.
-    ids = sql("SELECT coalesce(json_agg(json_build_object('table',c.table_name,'seq',"
-        "pg_get_serial_sequence(format('%I.%I',c.table_schema,c.table_name),c.column_name))), '[]'::json) "
-        "FROM information_schema.columns c WHERE c.table_schema='public' AND c.column_name='id' "
-        "AND c.table_name IN ('owners','pets','roles','specialties','types','vets','visits');", env)
-    if len(ids) != 7 or any(not r["seq"] for r in ids):
-        raise RuntimeError("ID 컬럼·소유 시퀀스 범위 불일치")
-    for row in ids:
-        seq = row["seq"].replace("'", "''")
-        if not sql("SELECT to_json(" + " AND ".join("has_sequence_privilege(current_user,'" + seq + "','" + p + "')" for p in ("USAGE", "SELECT", "UPDATE")) + ");", env):
-            raise RuntimeError("시퀀스 권한 부족")
-    return result
+def data_change_report(before, after):
+    # [변경] : 해시 원문·업무 행 없이 단계 전후 건수와 내용 일치 여부만 콘솔에 전달한다.
+    rows = []
+    for name in probe["TABLES"]:
+        left, right = before.get(name), after.get(name)
+        rows.append({"table": name,
+                     "before_count": left.get("count") if isinstance(left, dict) else None,
+                     "after_count": right.get("count") if isinstance(right, dict) else None,
+                     "match": left == right if left is not None and right is not None else None})
+    return {"data_unchanged": before == after, "tables": rows,
+            "different_tables": [row["table"] for row in rows if row["match"] is False]}
 
 
-def crud(env):
-    # ID를 명시하지 않아 실제 기본 시퀀스를 사용한다. 행은 삭제하고 커밋한다.
-    return sql("""BEGIN;
-DO $dr$
-DECLARE test_id integer; changed integer;
-BEGIN
- INSERT INTO public.owners(first_name,last_name,address,city,telephone)
- VALUES('DR','Validation','DR test','Seoul','0000000000') RETURNING id INTO test_id;
- IF NOT EXISTS(SELECT 1 FROM public.owners WHERE id=test_id AND city='Seoul') THEN RAISE EXCEPTION '조회 실패'; END IF;
- UPDATE public.owners SET city='Busan' WHERE id=test_id;
- GET DIAGNOSTICS changed=ROW_COUNT;
- IF changed<>1 OR NOT EXISTS(SELECT 1 FROM public.owners WHERE id=test_id AND city='Busan') THEN RAISE EXCEPTION '수정 실패'; END IF;
- DELETE FROM public.owners WHERE id=test_id;
- GET DIAGNOSTICS changed=ROW_COUNT;
- IF changed<>1 THEN RAISE EXCEPTION '삭제 실패'; END IF;
-END $dr$;
-COMMIT;
-SELECT json_build_object('crud',true,'generated_id',true,'sequence_gap_expected',true);
-""", env, write=True)
+def subscription_stop_report(before, after):
+    report = data_change_report(before["tables"], after["tables"])
+    errors_before, errors_after = before.get("errors") or {}, after.get("errors") or {}
+    keys = ("apply_error_count", "sync_error_count")
+    valid = all(type(stats.get(key)) is int for stats in (errors_before, errors_after) for key in keys)
+    report.update(workers_before=before["workers"], workers_after=after["workers"],
+                  subscription_disabled=not after["subscription"]["subenabled"],
+                  errors_before={key: errors_before.get(key) for key in keys},
+                  errors_after={key: errors_after.get(key) for key in keys},
+                  error_delta={key: errors_after[key] - errors_before[key] if valid else None for key in keys},
+                  error_stats_unchanged=valid and errors_before == errors_after)
+    report["status"] = "PASSED" if (report["data_unchanged"] and report["error_stats_unchanged"]
+        and report["subscription_disabled"] and report["workers_after"] == 0) else "FAILED"
+    return report
 
 
 def main():
@@ -171,6 +265,8 @@ def main():
     with (ROOT / "lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         incident, mode = CONFIG["incident"], CONFIG["mode"]
+        if mode not in ("claim", "prepare", "preflight", "cutover"):
+            raise RuntimeError("DB 작업 모드 불일치")
         active = ROOT / "active-incident"
         if active.exists() and active.read_text() != incident:
             raise RuntimeError("다른 사고번호의 전환 기록이 있습니다")
@@ -183,30 +279,36 @@ def main():
             print(json.dumps(record["output"], separators=(",", ":")))
             return
         if mode == "claim":
-            backup = ROOT / (incident + "-network-before.json")
-            with backup.open("x") as file:
-                json.dump(CONFIG["backup"], file)
+            # [변경] : 중복 실행 방지 기록만 남기며 네트워크 규칙은 저장하지 않는다.
             output = {"status": "ok", "incident": incident, "mode": mode}
             marker.write_text(json.dumps({"request_hash": digest(CONFIG), "output": output}))
             print(json.dumps(output))
             return
         if not (ROOT / (incident + "-claim")).is_file():
-            raise RuntimeError("VM 전역 잠금·SG 백업 단계 없음")
-        prepared = approved_prepare(incident, CONFIG.get("approval")) if mode == "cutover" else None
+            raise RuntimeError("VM 사고번호 선점 단계 없음")
+        if mode in ("preflight", "cutover"):
+            confirmed_prepare(incident, CONFIG.get("manual_comparison_confirmed"))
+        if mode == "cutover":
+            confirmed_preflight(incident, CONFIG.get("preflight_confirmed"), CONFIG.get("preflight_id"))
         marker.write_text(json.dumps({"request_hash": digest(CONFIG), "status": "STARTED"}))
         command(["az", "login", "--identity", "--output", "none"])
         env = env_for("sample-kc-dev-db-1.postgres.database.azure.com", secret("pg-admin-user"), secret("pg-admin-password"))
         if not env["PGUSER"] or not env["PGPASSWORD"]:
             raise RuntimeError("Azure DB 인증정보 없음")
-        names = command(["docker", "ps", "--format", "{{.Names}} "]).splitlines()
-        running = [name for name in ("petclinic-was", "petclinic-web") if name in {s.strip() for s in names}]
-        if running:
-            raise RuntimeError("컨테이너 담당 quiesce 단계가 완료되지 않았습니다")
+        if mode == "preflight":
+            # [변경] : 이 단계에서는 데이터 스냅샷·구독 중단·시퀀스 변경·앱 작업을 수행하지 않는다.
+            output = {"status": "ok", "incident": incident, "mode": mode,
+                      "observed_at": int(time.time()), "preflight": transition_checks(env)}
+            output["preflight_id"] = digest(output)
+            marker.write_text(json.dumps({"request_hash": digest(CONFIG), "output": output}))
+            print(json.dumps(output))
+            return
         before = inspect(env, "azure")
         target_gate(before, True)
         if mode == "prepare":
-            source = source_check()
-            # 업무 세션 종료 전의 Azure 스냅샷을 최종 증거로 남기지 않는다.
+            fence = fence_account(terminate=True)
+            source = source_snapshot()
+            # [변경] : 원본 쓰기 계정의 신규 연결·기존 세션 차단 후 마지막 복제 반영을 조회한다.
             # 원본을 읽을 수 있으면 마지막 업무 스냅샷 적용을 제한된 시간 동안 기다린다.
             for attempt in range(10):
                 before = inspect(env, "azure")
@@ -219,15 +321,24 @@ def main():
                 "latest_end_lsn::text,latest_end_time FROM pg_stat_subscription WHERE subname='petclinic_sub' AND relid IS NULL) x;", env)
             # 검토 자료는 해시·통계만 포함한다. 원본 접근 실패를 무손실로 해석하지 않는다.
             matches = source.get("tables") == before["tables"] if "tables" in source else None
-            source.pop("tables", None)
+            comparison = comparison_summary(source, before)
             result = {"source": source, "azure": before,
+                      "comparison": comparison,
                       "tables_match": matches,
                       "zero_loss_proven": False}
         else:
-            expected = prepared["azure"]
-            if before["tables"] != expected["tables"] or before["errors"] != expected["errors"]:
-                raise RuntimeError("④ 승인 후 데이터·복제 오류가 변경됐습니다")
-            validate_schema(env)
+            # [변경] : 승인으로 차단 검사를 우회하지 않는다. 재확인 단계에서는 계정을 다시 변경하지 않는다.
+            # [변경] : 사람의 확인 대기 중 상태가 바뀌었으면 쓰기 전환 전에 다시 중단한다.
+            fence = transition_checks(env)["aws"]
+            source = {"status": "ACCOUNT_FENCED", "workload_user": "petclinic_app"}
+            # 수동 비교·보정 후 현재 Azure 스냅샷을 기준으로 이후 자동 변경을 검증한다.
+            expected = before
+            baseline_observed_at = int(time.time())
+            # [변경] : 실패 시에도 마지막 검증 지표를 출력하고 SQL 오류 원문은 노출하지 않는다.
+            VERIFICATION.clear()
+            VERIFICATION.update(subscription_stop={"status": "PENDING"},
+                                after_sequence={"status": "NOT_RUN"},
+                                automatic_crud_tested=False, schema_checks_performed=False)
             sql('ALTER SUBSCRIPTION petclinic_sub DISABLE; SELECT to_json(true);', env, write=True)
             for _ in range(45):
                 current = inspect(env, "azure")
@@ -235,20 +346,29 @@ def main():
                     break
                 time.sleep(1)
             else:
+                VERIFICATION["subscription_stop"] = subscription_stop_report(expected, current)
                 raise RuntimeError("구독 워커 종료 대기 초과")
+            VERIFICATION["subscription_stop"] = subscription_stop_report(expected, current)
             target_gate(current, False)
             if current["tables"] != expected["tables"]:
                 raise RuntimeError("구독 중단 도중 데이터 변경. 중단 상태를 유지하고 조사하세요")
-            sql(sequence_sql(), env, write=True)
-            schema = validate_schema(env)
-            validation = crud(env)
-            if probe["data_snapshot"](env) != expected["tables"]:
-                raise RuntimeError("CRUD 이후 데이터 변경 감지")
+            if not VERIFICATION["subscription_stop"]["error_stats_unchanged"]:
+                raise RuntimeError("구독 중단 도중 복제 오류 통계 변경. 중단 상태를 유지하고 조사하세요")
+            if sql(sequence_sql(), env, write=True) is not True:
+                raise RuntimeError("시퀀스 보정 완료 미확인")
+            # [변경] : 자동 CRUD 없이 시퀀스 보정 이후 업무 데이터가 보존됐는지만 추가 대조한다.
+            after_sequence = data_change_report(expected["tables"], probe["data_snapshot"](env))
+            after_sequence["status"] = "PASSED" if after_sequence["data_unchanged"] else "FAILED"
+            VERIFICATION["after_sequence"] = after_sequence
+            if not after_sequence["data_unchanged"]:
+                raise RuntimeError("시퀀스 보정 이후 데이터 변경 감지")
             result = {"subscription_disabled": True, "workers": 0, "sequence_corrected": True,
-                      "schema": schema, "validation": validation, "ready_for_app": True,
+                      "verification": dict(VERIFICATION), "ready_for_app": True,
+                      "manual_comparison_confirmed": True, "source": source,
+                      "baseline_observed_at": baseline_observed_at,
                       "was_started": False, "api_write_tested": False, "dns_changed": False}
         output = {"status": "ok", "incident": incident, "mode": mode, "observed_at": int(time.time()),
-                  "network": CONFIG.get("network", prepared["network"] if prepared else {}), **result}
+                  "aws_write_fencing": "ACCOUNT_FENCED", "account_fence": fence, **result}
         if mode == "cutover":
             output["handoff_id"] = digest(output)
         marker.write_text(json.dumps({"request_hash": digest(CONFIG), "output": output}, sort_keys=True))
@@ -261,5 +381,6 @@ if __name__ == "__main__":
     except Exception:
         # SQL・CLI 예외 원문에는 인증정보·업무 값이 섞일 수 있어 출력하지 않는다.
         print(json.dumps({"status": "failed", "incident": CONFIG["incident"], "mode": CONFIG["mode"],
+                          "verification": VERIFICATION,
                           "reason": "원격 작업 실패 또는 중복 감지. 자동 복원·재실행 없이 VM·DB 실제 상태를 조사하세요"}))
         raise SystemExit(1)

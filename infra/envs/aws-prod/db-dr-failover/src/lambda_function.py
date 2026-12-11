@@ -1,4 +1,4 @@
-"""DB 전용 Lambda. 사전 준비와 승인 후 전환은 서로 다른 실행이다."""
+"""DB 전용 Lambda. 준비 후 수동 데이터 비교 완료 신호로 자동 전환한다."""
 import base64
 import hashlib
 import json
@@ -11,17 +11,12 @@ import urllib.request
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
-from botocore.exceptions import EndpointConnectionError, ReadTimeoutError, ConnectTimeoutError
 
 CFG = Config(connect_timeout=4, read_timeout=8,
              retries={"mode": "standard", "total_max_attempts": 2})
 sts = boto3.client("sts", region_name="us-east-1", config=CFG)
-ec2 = boto3.client("ec2", region_name="ap-northeast-2", config=CFG)
 VM = ("/subscriptions/b560586a-65a7-4ad6-9301-a7ae749b0155/resourceGroups/FINAL"
       "/providers/Microsoft.Compute/virtualMachines/Pet-DR-vm")
-SG = os.environ["RDS_SECURITY_GROUP_ID"]
-WRITERS = set(json.loads(os.environ["WRITER_SECURITY_GROUP_IDS"]))
 
 
 def digest(value):
@@ -49,37 +44,17 @@ def arm(path, method="GET", body=None):
         return json.loads(raw) if raw else {}
 
 
-def network_snapshot():
-    try:
-        return {"rules": ec2.describe_security_group_rules(Filters=[{"Name": "group-id", "Values": [SG]}])["SecurityGroupRules"]}
-    except (ClientError, EndpointConnectionError, ReadTimeoutError, ConnectTimeoutError):
-        return {"rules": [], "status": "UNCONFIRMED"}
-
-
-def fence(backup):
-    # 변경 전 원본은 claim 단계에서 Azure VM 디스크에 저장한 상태여야 한다.
-    try:
-        selected = [r for r in backup["rules"] if not r["IsEgress"] and
-                    r.get("ReferencedGroupInfo", {}).get("GroupId") in WRITERS and
-                    r["IpProtocol"] == "tcp" and r.get("FromPort") == 5432 and r.get("ToPort") == 5432]
-        if backup.get("status") == "UNCONFIRMED":
-            return {"status": "UNCONFIRMED"}
-        for rule in selected:
-            try:
-                ec2.revoke_security_group_ingress(GroupId=SG, SecurityGroupRuleIds=[rule["SecurityGroupRuleId"]])
-            except ClientError as error:
-                if error.response["Error"]["Code"] != "InvalidSecurityGroupRuleId.NotFound":
-                    raise
-        remaining = ec2.describe_security_group_rules(Filters=[{"Name": "group-id", "Values": [SG]}])["SecurityGroupRules"]
-        if any(r["SecurityGroupRuleId"] in {s["SecurityGroupRuleId"] for s in selected} for r in remaining):
-            raise RuntimeError("SG 차단 재조회 실패")
-        return {"status": "EKS_PROXY_RULES_REMOVED", "removed": len(selected), "other_writers_fenced": False}
-    except (ClientError, EndpointConnectionError, ReadTimeoutError, ConnectTimeoutError):
-        return {"status": "UNCONFIRMED"}
-
-
 def command_path(incident, mode):
     return VM + "/runCommands/dbdr-" + incident.lower() + "-" + mode
+
+
+def log_verification(output):
+    # [변경] : 검증 지표만 CloudWatch에 구조화 출력한다. 토큰·자격증명·업무 행은 기록하지 않는다.
+    if output.get("verification"):
+        print(json.dumps({"event": "db_dr_verification", "incident": output.get("incident"),
+                          "mode": output.get("mode"), "status": output.get("status"),
+                          "handoff_id": output.get("handoff_id", output.get("db_handoff_id")),
+                          "verification": output["verification"]}, ensure_ascii=False))
 
 
 def remote_job(config):
@@ -91,7 +66,7 @@ def remote_job(config):
     except urllib.error.HTTPError as error:
         if error.code != 404:
             raise
-        worker = Path(__file__).with_name("app_worker.py" if config["mode"] in ("quiesce", "start_app") else "worker.py").read_bytes()
+        worker = Path(__file__).with_name("app_worker.py" if config["mode"] == "start_app" else "worker.py").read_bytes()
         probe = Path(__file__).with_name("probe.py").read_bytes()
         support = {name: base64.b64encode(Path(__file__).with_name(name).read_bytes()).decode()
                    for name in ("patch_start_dr.py", "verify_db_handoff.py")}
@@ -106,45 +81,64 @@ def remote_job(config):
     if remote.get("tags", {}).get("requestHash") != digest(config):
         raise ValueError("같은 원격 작업 이름에 다른 입력이 있습니다")
     view = remote.get("properties", {}).get("instanceView", {})
-    if view.get("executionState") in ("Failed", "Canceled", "TimedOut"):
+    if (view.get("executionState") in ("Failed", "Canceled", "TimedOut") or
+            (view.get("executionState") == "Succeeded" and view.get("exitCode") != 0)):
+        # [변경] : 원격 출력 마지막 JSON에서 자체 검증 보고서만 가져오고 오류 원문은 버린다.
+        try:
+            failed = json.loads(view.get("output", "").strip().splitlines()[-1])
+            if failed.get("incident") == config["incident"] and failed.get("mode") == config["mode"]:
+                log_verification(failed)
+        except (ValueError, IndexError, AttributeError):
+            pass
         raise RuntimeError("원격 작업 실패. VM 실행 기록을 조사하세요")
     if view.get("executionState") != "Succeeded":
         return None
-    if view.get("exitCode") != 0:
-        raise RuntimeError("원격 작업 종료 코드 불일치")
     output = json.loads(view["output"].strip())
     if output.get("status") != "ok" or output.get("incident") != config["incident"]:
         raise RuntimeError("원격 결과 불일치")
+    log_verification(output)
     return output
 
 
 def handler(event, context):
     incident, mode = event["incident"], event["mode"]
-    if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", incident) or mode not in ("prepare", "cutover", "start_app"):
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", incident) or mode not in ("prepare", "await_comparison", "preflight", "await_preflight", "await_app_start", "cutover", "start_app"):
         raise ValueError("incident 또는 mode 불일치")
-    workload_user = event.get("source_workload_user", "petclinic")
-    if workload_user not in ("petclinic", "petclinic_app"):
+    if mode in ("await_comparison", "await_preflight", "await_app_start"):
+        if not event.get("task_token") or not event.get("execution_arn"):
+            raise ValueError("같은 실행의 callback 대기 정보가 필요합니다")
+        # 토큰은 실행 이력의 TaskScheduled에만 남긴다. 로그·응답·Azure VM에 전달하지 않는다.
+        # Lambda를 계속 실행하지 않아도 Step Functions의 callback 태스크가 대기를 유지한다.
+        return {"status": {"await_comparison": "waiting_for_manual_comparison", "await_preflight": "waiting_for_preflight_approval", "await_app_start": "waiting_for_app_start_approval"}[mode], "incident": incident,
+                "execution_arn": event["execution_arn"]}
+    workload_user = event.get("source_workload_user", "petclinic_app")
+    if workload_user != "petclinic_app":
         raise ValueError("source_workload_user 불일치")
     request = dict(event)
     if mode == "prepare":
-        if "backup" not in request:
-            request["backup"] = network_snapshot()
-        claim = {"incident": incident, "mode": "claim", "backup": request["backup"]}
-        if remote_job(claim) is None:
+        # [변경] : 사고번호만 선점한다. SG 백업·변경과 앱 사전 중단은 수행하지 않는다.
+        if remote_job({"incident": incident, "mode": "claim"}) is None:
             return {"status": "pending", "request": request}
-        if remote_job({"incident": incident, "mode": "quiesce"}) is None:
-            return {"status": "pending", "request": request}
-        # VM 전역 잠금·원본 SG 백업이 성공한 뒤에만 AWS를 변경한다.
-        if "network" not in request:
-            request["network"] = fence(request["backup"])
-        config = {"incident": incident, "mode": mode, "network": request["network"],
+        config = {"incident": incident, "mode": mode,
                   "source_workload_user": workload_user}
-    elif mode == "cutover":
-        config = {"incident": incident, "mode": mode, "approval": request.get("approval")}
+    elif mode in ("preflight", "cutover"):
+        if request.get("manual_comparison_confirmed") is not True:
+            raise ValueError("수동 DB 데이터 비교 완료 신호가 필요합니다")
+        # [변경] : 승인 후 원격 worker가 계정 차단을 재확인하고 Azure DB를 전환한다.
+        config = {"incident": incident, "mode": mode,
+                  "manual_comparison_confirmed": True}
+        if mode == "cutover":
+            if request.get("preflight_confirmed") is not True or not request.get("preflight_id"):
+                raise ValueError("전환 직전 상태 승인과 내부 인계 ID가 필요합니다")
+            config.update(preflight_confirmed=True, preflight_id=request["preflight_id"])
     else:
-        config = {"incident": incident, "mode": mode, "handoff_id": request["handoff_id"]}
+        # [변경] : DB 전환 완료만으로 앱을 켜지 않고 별도 기동 승인을 요구한다.
+        if request.get("app_start_confirmed") is not True:
+            raise ValueError("Web·WAS 기동 승인이 필요합니다")
+        config = {"incident": incident, "mode": mode, "handoff_id": request["handoff_id"],
+                  "app_start_confirmed": True}
     output = remote_job(config)
     if output is None:
         return {"status": "pending", "request": request}
-    evidence = {"observed_at": output["observed_at"], "network": output.get("network", {}), "remote": output}
+    evidence = {"observed_at": output["observed_at"], "remote": output}
     return {"status": "done", "request": request, "evidence_sha256": digest(evidence), "evidence": evidence}

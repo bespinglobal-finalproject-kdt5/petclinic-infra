@@ -65,10 +65,7 @@ def inspect(env, side, workloads=None):
     if side == "aws":
         result["workloads"] = workloads
         result['workload_state'] = 'NOT_QUERIED_NO_EKS_ACCESS'
-        result["client_sessions"] = sql("SELECT coalesce(json_agg(x),'[]'::json) FROM ("
-            "SELECT usename,application_name,host(client_addr) AS client_addr,state FROM pg_stat_activity "
-            "WHERE datname=current_database() AND backend_type='client backend' AND pid<>pg_backend_pid()) x;", env)
-        result["prepared_transactions"] = sql("SELECT count(*) FROM pg_prepared_xacts WHERE database=current_database();", env)
+        # [변경] : AWS 세션·미결 트랜잭션 조회는 제거하고 데이터·복제 메타데이터만 읽는다.
         result["publications"] = sql("SELECT coalesce(json_agg(x),'[]'::json) FROM ("
             "SELECT pubname,puballtables,pubinsert,pubupdate,pubdelete,pubtruncate FROM pg_publication) x;", env)
         result["publication_tables"] = sql("SELECT coalesce(json_agg(x),'[]'::json) FROM ("

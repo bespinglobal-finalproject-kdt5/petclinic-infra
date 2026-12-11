@@ -1,6 +1,5 @@
 {
-  "StartAt": "RunDbStep",
-  "TimeoutSeconds": 1500,
+  "StartAt": "ValidateStart",
   "States": {
     "RunDbStep": {
       "Type": "Task",
@@ -10,7 +9,8 @@
         "Payload.$": "$"
       },
       "OutputPath": "$.Payload",
-      "Next": "Result"
+      "Next": "Result",
+      "TimeoutSeconds": 200
     },
     "Result": {
       "Type": "Choice",
@@ -26,7 +26,33 @@
               "StringEquals": "cutover"
             }
           ],
-          "Next": "AppHandoff"
+          "Next": "ReviewAppStart"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.status",
+              "StringEquals": "done"
+            },
+            {
+              "Variable": "$.request.mode",
+              "StringEquals": "prepare"
+            }
+          ],
+          "Next": "ReviewComparison"
+        },
+        {
+          "And": [
+            {
+              "Variable": "$.status",
+              "StringEquals": "done"
+            },
+            {
+              "Variable": "$.request.mode",
+              "StringEquals": "preflight"
+            }
+          ],
+          "Next": "ReviewPreflight"
         },
         {
           "Variable": "$.status",
@@ -44,9 +70,10 @@
     "AppHandoff": {
       "Type": "Pass",
       "Parameters": {
-        "incident.$": "$.request.incident",
+        "incident.$": "$.incident",
         "mode": "start_app",
-        "handoff_id.$": "$.evidence.remote.handoff_id"
+        "handoff_id.$": "$.handoff_id",
+        "app_start_confirmed": true
       },
       "Next": "RunDbStep"
     },
@@ -66,6 +93,224 @@
     "Blocked": {
       "Type": "Fail",
       "Error": "DbDrBlocked"
+    },
+    "ValidateStart": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.mode",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.mode",
+              "StringEquals": "prepare"
+            }
+          ],
+          "Next": "RunDbStep"
+        }
+      ],
+      "Default": "InvalidStart"
+    },
+    "InvalidStart": {
+      "Type": "Fail",
+      "Error": "PrepareRequired",
+      "Cause": "prepare로 시작한 실행 안에서 수동 비교 완료 신호를 제출하세요."
+    },
+    "WaitForManualComparison": {
+      "Type": "Task",
+      "Comment": "Lambda는 대기 정보를 반환하고 즉시 종료한다. 같은 실행은 callback 승인 또는 거절을 기다린다.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "incident.$": "$.incident",
+          "mode": "await_comparison",
+          "execution_arn.$": "$$.Execution.Id",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+      "ResultPath": "$.manual_comparison",
+      "Next": "ComparisonDecision"
+    },
+    "ComparisonDecision": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.manual_comparison.approved",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.manual_comparison.approved",
+              "BooleanEquals": true
+            }
+          ],
+          "Next": "BuildPreflightRequest"
+        }
+      ],
+      "Default": "ComparisonRejected"
+    },
+    "BuildCutoverRequest": {
+      "Type": "Pass",
+      "Parameters": {
+        "incident.$": "$.incident",
+        "mode": "cutover",
+        "manual_comparison_confirmed": true,
+        "preflight_confirmed": true,
+        "preflight_id.$": "$.preflight_id"
+      },
+      "Next": "RunDbStep"
+    },
+    "ComparisonRejected": {
+      "Type": "Fail",
+      "Error": "ManualComparisonNotApproved",
+      "Cause": "수동 데이터 비교가 승인되지 않았습니다. 업무 계정 LOGIN·구독은 자동 복원하지 않습니다."
+    },
+    "ReviewComparison": {
+      "Type": "Pass",
+      "Comment": "AWS 콘솔에서 이 상태의 Output 또는 다음 대기 상태의 Input으로 테이블별 비교 요약을 확인한다.",
+      "Parameters": {
+        "incident.$": "$.request.incident",
+        "comparison.$": "$.evidence.remote.comparison",
+        "aws_write_fence.$": "$.evidence.remote.account_fence"
+      },
+      "Next": "WaitForManualComparison"
+    },
+    "BuildPreflightRequest": {
+      "Type": "Pass",
+      "Parameters": {
+        "incident.$": "$.incident",
+        "mode": "preflight",
+        "manual_comparison_confirmed": true
+      },
+      "Next": "RunDbStep"
+    },
+    "ReviewPreflight": {
+      "Type": "Pass",
+      "Comment": "전환 직전 AWS 업무 세션과 Azure 복제 상태 두 항목만 표시한다.",
+      "Parameters": {
+        "incident.$": "$.request.incident",
+        "preflight.$": "$.evidence.remote.preflight",
+        "preflight_id.$": "$.evidence.remote.preflight_id"
+      },
+      "Next": "WaitForPreflightApproval"
+    },
+    "WaitForPreflightApproval": {
+      "Type": "Task",
+      "Comment": "담당자가 전환 직전 두 항목을 확인하고 별도 승인할 때까지 대기한다.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "incident.$": "$.incident",
+          "mode": "await_preflight",
+          "execution_arn.$": "$$.Execution.Id",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+      "ResultPath": "$.preflight_approval",
+      "Next": "PreflightDecision"
+    },
+    "PreflightDecision": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.preflight_approval.approved",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.preflight_approval.approved",
+              "BooleanEquals": true
+            },
+            {
+              "Variable": "$.preflight_approval.stage",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.preflight_approval.stage",
+              "StringEquals": "preflight"
+            }
+          ],
+          "Next": "BuildCutoverRequest"
+        }
+      ],
+      "Default": "PreflightRejected"
+    },
+    "PreflightRejected": {
+      "Type": "Fail",
+      "Error": "PreflightNotApproved",
+      "Cause": "전환 직전 상태가 승인되지 않았습니다. 업무 계정 LOGIN·구독은 자동 복원하지 않습니다."
+    },
+    "ReviewAppStart": {
+      "Type": "Pass",
+      "Comment": "DB 전환 완료 상태를 보여주고 Web·WAS 기동을 별도로 승인받는다.",
+      "Parameters": {
+        "incident.$": "$.request.incident",
+        "handoff_id.$": "$.evidence.remote.handoff_id",
+        "app_start": {
+          "ready_for_app.$": "$.evidence.remote.ready_for_app",
+          "subscription_disabled.$": "$.evidence.remote.subscription_disabled",
+          "workers.$": "$.evidence.remote.workers",
+          "sequence_corrected.$": "$.evidence.remote.sequence_corrected",
+          "was_started.$": "$.evidence.remote.was_started",
+          "verification.$": "$.evidence.remote.verification"
+        }
+      },
+      "Next": "WaitForAppStartApproval"
+    },
+    "WaitForAppStartApproval": {
+      "Type": "Task",
+      "Comment": "담당자가 DB 인계 상태를 확인하고 Web·WAS 기동을 허락할 때까지 대기한다.",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "incident.$": "$.incident",
+          "mode": "await_app_start",
+          "execution_arn.$": "$$.Execution.Id",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+      "ResultPath": "$.app_start_approval",
+      "Next": "AppStartDecision"
+    },
+    "AppStartDecision": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.app_start_approval.approved",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.app_start_approval.approved",
+              "BooleanEquals": true
+            },
+            {
+              "Variable": "$.app_start_approval.stage",
+              "IsPresent": true
+            },
+            {
+              "Variable": "$.app_start_approval.stage",
+              "StringEquals": "app_start"
+            }
+          ],
+          "Next": "AppHandoff"
+        }
+      ],
+      "Default": "AppStartRejected"
+    },
+    "AppStartRejected": {
+      "Type": "Fail",
+      "Error": "AppStartNotApproved",
+      "Cause": "Web·WAS 기동이 승인되지 않았습니다. DB·구독·업무 계정을 자동 복원하지 않습니다."
     }
-  }
+  },
+  "Comment": "데이터 비교·전환 직전 상태·앱 기동을 각각 승인받아 같은 실행에서 전환한다."
 }

@@ -18,14 +18,6 @@ variable "execution_role_name" {
   description = "추가 DB 전용 정책을 연결할 기존 Lambda 역할 이름"
 }
 
-variable "rds_security_group_id" {
-  type = string
-}
-
-variable "writer_security_group_ids" {
-  type = set(string)
-}
-
 variable "source_db_host" {
   type = string
 }
