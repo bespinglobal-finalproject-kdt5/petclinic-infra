@@ -1,0 +1,71 @@
+{
+  "StartAt": "RunDbStep",
+  "TimeoutSeconds": 1500,
+  "States": {
+    "RunDbStep": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload.$": "$"
+      },
+      "OutputPath": "$.Payload",
+      "Next": "Result"
+    },
+    "Result": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "And": [
+            {
+              "Variable": "$.status",
+              "StringEquals": "done"
+            },
+            {
+              "Variable": "$.request.mode",
+              "StringEquals": "cutover"
+            }
+          ],
+          "Next": "AppHandoff"
+        },
+        {
+          "Variable": "$.status",
+          "StringEquals": "done",
+          "Next": "Done"
+        },
+        {
+          "Variable": "$.status",
+          "StringEquals": "pending",
+          "Next": "Wait"
+        }
+      ],
+      "Default": "Blocked"
+    },
+    "AppHandoff": {
+      "Type": "Pass",
+      "Parameters": {
+        "incident.$": "$.request.incident",
+        "mode": "start_app",
+        "handoff_id.$": "$.evidence.remote.handoff_id"
+      },
+      "Next": "RunDbStep"
+    },
+    "Wait": {
+      "Type": "Wait",
+      "Seconds": 15,
+      "Next": "RestoreRequest"
+    },
+    "RestoreRequest": {
+      "Type": "Pass",
+      "OutputPath": "$.request",
+      "Next": "RunDbStep"
+    },
+    "Done": {
+      "Type": "Succeed"
+    },
+    "Blocked": {
+      "Type": "Fail",
+      "Error": "DbDrBlocked"
+    }
+  }
+}

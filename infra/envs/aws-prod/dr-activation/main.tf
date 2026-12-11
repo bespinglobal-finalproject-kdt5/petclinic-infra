@@ -199,3 +199,12 @@ resource "aws_sfn_state_machine" "activate" {
 output "state_machine_arn" {
   value = aws_sfn_state_machine.activate.arn
 }
+
+# DB 전용 Lambda가 같은 Entra 연합 subject를 사용하도록 역할 참조만 공개한다.
+output "execution_role_arn" {
+  value = aws_iam_role.lambda.arn
+}
+
+output "execution_role_name" {
+  value = aws_iam_role.lambda.name
+}

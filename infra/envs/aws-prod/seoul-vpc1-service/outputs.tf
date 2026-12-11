@@ -35,6 +35,10 @@ output "rds_security_group_id" {
   value       = aws_security_group.rds.id
 }
 
+output "rds_proxy_security_group_id" {
+  value = aws_security_group.rds_proxy.id
+}
+
 output "postgresql_log_group_name" {
   value = var.postgresql_log_group_name
 }
