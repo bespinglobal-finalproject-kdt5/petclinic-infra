@@ -1,6 +1,9 @@
 """실제 SG·DB를 변경하지 않고 우회 경로·순서·데이터 불일치 처리를 검증한다."""
 import copy
 import importlib.util
+import json
+import tempfile
+from pathlib import Path
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -9,11 +12,18 @@ import _steps as steps
 from test_db_dr import snapshots
 
 
+DB_SG = 'sg-11111111111111111'
+WRITER_SGS = {'sg-22222222222222222', 'sg-33333333333333333'}
+TARGETS = {'account_id': steps.ACCOUNT, 'region': 'ap-northeast-2',
+           'rds_security_group_id': DB_SG, 'eks_security_group_id': sorted(WRITER_SGS)[0],
+           'proxy_security_group_id': sorted(WRITER_SGS)[1]}
+
+
 def rules():
     return [dict(SecurityGroupRuleId='sgr-' + str(index), IsEgress=False,
                  IpProtocol='tcp', FromPort=5432, ToPort=5432,
                  ReferencedGroupInfo={'GroupId': group})
-            for index, group in enumerate(sorted(steps.BLOCKED_SGS))] + [
+            for index, group in enumerate(sorted(WRITER_SGS))] + [
         dict(SecurityGroupRuleId='sgr-admin', IsEgress=False, IpProtocol='tcp',
              FromPort=5432, ToPort=5432, CidrIpv4='10.20.0.18/32'),
         dict(SecurityGroupRuleId='sgr-repl', IsEgress=False, IpProtocol='tcp',
@@ -24,13 +34,70 @@ def rules():
 
 def cloud_for(items):
     cloud = Mock()
+    cloud.network_targets.return_value = dict(TARGETS)
     cloud.aws.side_effect = [
-        {'DBInstances': [{'VpcSecurityGroups': [{'VpcSecurityGroupId': steps.DB_SG}]}]},
+        {'DBInstances': [{'VpcSecurityGroups': [{'VpcSecurityGroupId': DB_SG}]}]},
         {'SecurityGroupRules': items}]
     return cloud
 
 
 class FourSteps(unittest.TestCase):
+    def test_rebuilt_security_groups_are_used_for_revoke_and_verification(self):
+        cloud = cloud_for(rules())
+        inbound = rules()
+        cloud.aws.side_effect = [
+            {'DBInstances': [{'VpcSecurityGroups': [{'VpcSecurityGroupId': DB_SG}]}]},
+            {'SecurityGroupRules': inbound}, {},
+            {'DBInstances': [{'VpcSecurityGroups': [{'VpcSecurityGroupId': DB_SG}]}]},
+            {'SecurityGroupRules': [r for r in inbound if 'CidrIpv4' in r]}]
+        cloud.source_action.return_value = snapshots()[0]
+        with tempfile.TemporaryDirectory() as folder:
+            result = steps.fence_network(cloud, SimpleNamespace(folder=Path(folder)))
+        revoke = cloud.aws.call_args_list[2].args
+        self.assertEqual(revoke[:4], ('ec2', 'revoke-security-group-ingress', '--group-id', DB_SG))
+        self.assertEqual(set(revoke[5:]), {'sgr-0', 'sgr-1'})
+        self.assertEqual(result['network']['business_rules'], [])
+
+    def test_stale_rds_output_blocks_before_revoke(self):
+        cloud = cloud_for(rules())
+        cloud.network_targets.return_value['rds_security_group_id'] = 'sg-44444444444444444'
+        with self.assertRaisesRegex(steps.Blocked, 'RDS'):
+            steps.network(cloud)
+        self.assertEqual(cloud.aws.call_count, 1)
+
+    def test_stale_writer_output_is_not_treated_as_fenced(self):
+        cloud = cloud_for(rules())
+        cloud.network_targets.return_value['eks_security_group_id'] = 'sg-44444444444444444'
+        with self.assertRaisesRegex(steps.Blocked, '인바운드'):
+            steps.assert_network_fenced(cloud)
+
+    def test_output_loading_uses_selected_backend_profile(self):
+        cloud = steps.StepCloud(SimpleNamespace(terraform='terraform', terraform_dir=steps.TERRAFORM_DIR,
+                                                profile='test-profile'))
+        with patch.object(steps.subprocess, 'run', return_value=SimpleNamespace(
+                returncode=0, stdout=json.dumps(TARGETS))) as run:
+            self.assertEqual(cloud.network_targets(), TARGETS)
+            self.assertEqual(run.call_args.kwargs['env']['AWS_PROFILE'], 'test-profile')
+            self.assertEqual(run.call_args.args[0][-3:], ['output', '-json', 'db_dr_network'])
+
+    def test_missing_invalid_or_wrong_environment_output_blocks(self):
+        invalid = [{}, dict(TARGETS, account_id='000000000000'), dict(TARGETS, region='us-east-1'),
+                   dict(TARGETS, rds_security_group_id=''),
+                   dict(TARGETS, eks_security_group_id=DB_SG)]
+        for output in invalid:
+            with self.subTest(output=output):
+                cloud = steps.StepCloud(SimpleNamespace(terraform='terraform', terraform_dir=steps.TERRAFORM_DIR,
+                                                        profile='test-profile'))
+                with patch.object(steps.subprocess, 'run', return_value=SimpleNamespace(
+                        returncode=0, stdout=json.dumps(output))):
+                    with self.assertRaises(steps.Blocked):
+                        cloud.network_targets()
+        cloud = steps.StepCloud(SimpleNamespace(terraform='terraform', terraform_dir=steps.TERRAFORM_DIR,
+                                                profile='test-profile'))
+        with patch.object(steps.subprocess, 'run', return_value=SimpleNamespace(returncode=1)):
+            with self.assertRaisesRegex(steps.Blocked, '출력 조회 실패'):
+                cloud.network_targets()
+
     def test_existing_admin_and_replication_rules_are_preserved(self):
         actual = steps.network(cloud_for(rules()))
         self.assertEqual(len(actual['business_rules']), 2)

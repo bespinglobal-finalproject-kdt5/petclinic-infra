@@ -5,6 +5,7 @@
 - AWS SQL: 로컬 → 기존 Azure VM SSH → 기존 VPN → AWS RDS.
 - Azure SQL·Docker: 로컬 → Azure VM Run Command → Azure PostgreSQL.
 - AWS 계정 확인·RDS SG 변경: 로컬 AWS CLI.
+- RDS·EKS·Proxy SG ID: 같은 AWS 프로필로 현재 공유 서비스 Terraform의 `db_dr_network` 출력 조회. 출력이 state에 반영되어 있어야 하며 준비 절차는 [FOUR_STEPS.md](FOUR_STEPS.md)를 따른다.
 - AWS SSM·관리 EC2·kubectl·Kubernetes Secret에 의존하지 않는다.
 - 관리자 비밀번호는 숨김 입력으로 받고 SSH 표준입력으로만 전달한다. 기존 AWS Secret을 지정하는 조회 검증도 지원한다.
 - 시퀀스 검사·보정, Argo CD·HPA 제어, DNS 전환은 하지 않는다.

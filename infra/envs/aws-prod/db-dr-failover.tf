@@ -26,3 +26,14 @@ output "db_dr_failover" {
     log_group_name    = module.db_dr_failover[0].log_group_name
   } : null
 }
+
+# 네 단계 운영 스크립트도 Lambda와 동일한 현재 리소스에서 차단 대상을 읽는다.
+output "db_dr_network" {
+  value = {
+    account_id              = var.aws_account_id
+    region                  = var.aws_region
+    rds_security_group_id   = module.seoul_vpc1.rds_security_group_id
+    eks_security_group_id   = module.eks.cluster_security_group_id
+    proxy_security_group_id = module.seoul_vpc1.rds_proxy_security_group_id
+  }
+}

@@ -7,12 +7,12 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import subprocess
 
-from db_dr import Blocked, Cloud, validate, run_json, add_source_arguments
+from db_dr import ACCOUNT, Blocked, Cloud, validate, run_json, add_source_arguments
 
 ROOT = Path(__file__).parent
-DB_SG = 'sg-04bc178b7830199b0'
-BLOCKED_SGS = {'sg-045ce7da0bf5474d2', 'sg-062972b82d3b15807'}
+TERRAFORM_DIR = ROOT.parents[1] / 'infra/envs/aws-prod'
 STATUSES = {1: 'EKS_PROXY_DB_NETWORK_FENCED',
             2: 'STOPPED_BUSINESS_TABLES_MATCH',
             3: 'SUBSCRIPTION_DISABLED_WORKERS_ZERO',
@@ -25,6 +25,30 @@ class StepCloud(Cloud):
         # 기존 조회 파일의 main은 실행하지 않고 인증·SQL 함수만 원격에 포함한다.
         self.remote = self.remote.split('\nif __name__ == "__main__":', 1)[0]
         self.remote += '\n' + (ROOT / '_step_remote.py').read_text(encoding='utf-8')
+
+    def network_targets(self):
+        if not hasattr(self, '_network_targets'):
+            # 단계마다 현재 서비스 state를 읽는다. 누락 시 과거 ID로 되돌아가지 않는다.
+            result = subprocess.run(
+                [self.args.terraform, '-chdir=' + str(self.args.terraform_dir.resolve()),
+                 'output', '-json', 'db_dr_network'],
+                env=dict(os.environ, AWS_PROFILE=self.args.profile),
+                capture_output=True, text=True, timeout=180)
+            if result.returncode:
+                raise Blocked('Terraform db_dr_network 출력 조회 실패: backend 인증·출력 반영 여부를 확인하세요')
+            try:
+                targets = json.loads(result.stdout)
+                if targets['account_id'] != ACCOUNT or targets['region'] != 'ap-northeast-2':
+                    raise Blocked('Terraform 출력의 AWS 계정/리전 불일치')
+                groups = [targets[key] for key in (
+                    'rds_security_group_id', 'eks_security_group_id', 'proxy_security_group_id')]
+                if (any(not isinstance(group, str) or not re.fullmatch(r'sg-(?:[0-9a-f]{8}|[0-9a-f]{17})', group)
+                        for group in groups) or len(set(groups)) != 3):
+                    raise Blocked('Terraform 출력의 RDS/EKS/Proxy SG ID가 잘못됐습니다')
+            except (ValueError, KeyError, TypeError) as error:
+                raise Blocked('Terraform db_dr_network 출력 형식/필수 값 오류') from error
+            self._network_targets = targets
+        return self._network_targets
 
     def az(self, *parts):
         return run_json([self.args.az, *parts, '--output', 'json'], timeout=420)
@@ -51,12 +75,15 @@ def assert_quiet(aws):
 
 
 def network(cloud):
+    targets = cloud.network_targets()
+    db_sg = targets['rds_security_group_id']
+    blocked_sgs = {targets['eks_security_group_id'], targets['proxy_security_group_id']}
     database = cloud.aws('rds', 'describe-db-instances', '--db-instance-identifier', 'petclinic-db')['DBInstances'][0]
-    if {sg['VpcSecurityGroupId'] for sg in database['VpcSecurityGroups']} != {DB_SG}:
+    if {sg['VpcSecurityGroupId'] for sg in database['VpcSecurityGroups']} != {db_sg}:
         raise Blocked('RDS에 연결된 SG가 검증한 구성과 다릅니다')
-    rules = cloud.aws('ec2', 'describe-security-group-rules', '--filters', 'Name=group-id,Values=' + DB_SG)['SecurityGroupRules']
+    rules = cloud.aws('ec2', 'describe-security-group-rules', '--filters', 'Name=group-id,Values=' + db_sg)['SecurityGroupRules']
     inbound = [r for r in rules if not r['IsEgress']]
-    blocked = [r for r in inbound if r.get('ReferencedGroupInfo', {}).get('GroupId') in BLOCKED_SGS]
+    blocked = [r for r in inbound if r.get('ReferencedGroupInfo', {}).get('GroupId') in blocked_sgs]
     if any(r.get('IpProtocol') != 'tcp' or r.get('FromPort') != 5432 or r.get('ToPort') != 5432 for r in blocked):
         raise Blocked('EKS/Proxy 허용 포트 범위가 검증한 5432와 다릅니다')
     # 우회 허용 경로가 생기면 임의로 제거하지 않고 중단한다.
@@ -69,7 +96,7 @@ def network(cloud):
             raise Blocked('검토하지 않은 RDS 인바운드 규칙 발견: 우회 쓰기 경로 검토 필요')
     if not {'10.20.0.18/32', '10.30.0.32/27', '10.30.0.4/32'}.issubset({r.get('CidrIpv4') for r in inbound}):
         raise Blocked('관리 EC2/Azure 복제 서브넷/Azure VM 규칙 확인 불가')
-    return {'database_security_group': DB_SG, 'rules': inbound, 'business_rules': blocked}
+    return {'database_security_group': db_sg, 'writer_security_groups': sorted(blocked_sgs), 'rules': inbound, 'business_rules': blocked}
 
 
 def assert_network_fenced(cloud):
@@ -82,7 +109,7 @@ def assert_network_fenced(cloud):
 def fence_network(cloud, args):
     state = network(cloud)
     expected = {r['ReferencedGroupInfo']['GroupId'] for r in state['business_rules']}
-    if expected != BLOCKED_SGS:
+    if expected != set(state['writer_security_groups']):
         raise Blocked('차단 전 EKS/Proxy 두 규칙이 모두 존재해야 합니다. 이전 부분 실행 여부 확인 필요')
     backup = args.folder / '01.network-before.json'
     with backup.open('x', encoding='utf-8') as file:
@@ -94,7 +121,7 @@ def fence_network(cloud, args):
     with (args.folder / '01.network-restore.json').open('x', encoding='utf-8') as file:
         json.dump(restore, file, ensure_ascii=False, indent=2)
     ids = [r['SecurityGroupRuleId'] for r in state['business_rules']]
-    cloud.aws('ec2', 'revoke-security-group-ingress', '--group-id', DB_SG,
+    cloud.aws('ec2', 'revoke-security-group-ingress', '--group-id', state['database_security_group'],
               '--security-group-rule-ids', *ids)
     fenced = assert_network_fenced(cloud)
     aws = cloud.source_action('terminate-business')
@@ -149,6 +176,9 @@ def entry(stage, handler):
     parser.add_argument('--profile', default='my-prod-login')
     parser.add_argument('--aws', default=shutil.which('aws') or 'aws')
     parser.add_argument('--az', default=shutil.which('az') or str(Path.home()/'.local/bin/az'))
+    parser.add_argument('--terraform', default=shutil.which('terraform') or 'terraform')
+    parser.add_argument('--terraform-dir', type=Path, default=TERRAFORM_DIR,
+                        help='공유 서비스 state에 연결된 aws-prod Terraform 루트')
     add_source_arguments(parser)
     parser.add_argument('--reports', type=Path, default=Path.cwd()/'db-dr-reports')
     args = parser.parse_args()

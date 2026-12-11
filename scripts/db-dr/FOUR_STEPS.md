@@ -46,11 +46,19 @@ AWS SQL에는 SSM·AWS 관리 EC2·kubectl을 사용하지 않는다. Azure VM�
 
 ## 네트워크 전제
 
-RDS SG sg-04bc178b7830199b0의 TCP 5432에는 Azure VM 10.30.0.4/32와 복제용 10.30.0.32/27이 허용돼 있어야 한다. Azure→AWS 경로는 10.10.0.0/22 → VPN Gateway, AWS 반환 경로는 10.30.0.0/24 → 기존 VGW다.
+현재 Terraform 출력의 RDS SG TCP 5432에는 Azure VM 10.30.0.4/32와 복제용 10.30.0.32/27이 허용돼 있어야 한다. Azure→AWS 경로는 10.10.0.0/22 → VPN Gateway, AWS 반환 경로는 10.30.0.0/24 → 기존 VGW다.
 
-①은 EKS SG sg-045ce7da0bf5474d2와 Proxy SG sg-062972b82d3b15807의 기존 허용 규칙만 제거한다. Azure VM·복제·관리 EC2 규칙은 유지한다. SG 변경만으로 기존 연결 종료를 가정하지 않고 서비스 VPC 10.10.0.0/22의 일반 DB 세션을 종료한다. 관리 연결과 복제 walsender는 종료하지 않는다.
+①은 같은 출력의 EKS SG와 Proxy SG의 기존 허용 규칙만 제거한다. Azure VM·복제·관리 EC2 규칙은 유지한다. SG 변경만으로 기존 연결 종료를 가정하지 않고 서비스 VPC 10.10.0.0/22의 일반 DB 세션을 종료한다. 관리 연결과 복제 walsender는 종료하지 않는다.
 
 각 SQL의 현재 관리 연결은 pg_backend_pid()로 제외한다. 같은 Azure VM의 다른 관리 세션까지 일괄 무시하지 않는다. 다른 연결/미해결 prepared transaction이 남으면 운영자가 식별·처리해야 한다.
+
+## Terraform 출력 준비
+
+네 단계 스크립트는 각 실행에서 `terraform output -json db_dr_network`로 현재 RDS·EKS·Proxy SG ID를 읽는다. 기본 Terraform 루트는 저장소의 `infra/envs/aws-prod`이며, backend 조회에도 스크립트의 `--profile`을 사용한다. Terraform 실행 파일은 `--terraform`, 초기화된 운영 루트 경로는 `--terraform-dir`로 지정할 수 있다. 전체 state나 비밀값을 JSON으로 내보내지 않는다.
+
+배포 담당자는 공유 서비스 backend에 연결된 루트에서 새 `db_dr_network` 출력이 state에 반영된 계획을 검토·적용해야 한다. 이 문서의 명령 자체는 apply를 수행하지 않는다. 출력 추가 전의 state에서는 조회가 실패하며 고정 SG ID로 대체하지 않는다. 재구축 이후에도 최신 output이 state에 반영되어 있어야 한다. AWS 계정·서울 리전·SG ID 형식과 실제 RDS 부착 SG를 검증하고 불일치 시 중단한다. 알 수 없는 SG 허용 경로도 기존처럼 중단한다.
+
+출력은 차단 대상 SG만 동적으로 제공한다. 기존 관리·복제 CIDR 및 SQL의 서비스 VPC CIDR 검증은 유지하므로, 네트워크 주소 계획까지 변경한 재구축에서는 해당 전제도 별도 검토한다.
 
 ## 먼저 조회만 실행
 
@@ -110,7 +118,7 @@ Azure 운영 쓰기 시작 후 구독 ENABLE·AWS 규칙 복원은 자동 수행
 
 ```bash
 aws ec2 authorize-security-group-ingress --profile my-prod-login --region ap-northeast-2 \
-  --group-id sg-04bc178b7830199b0 \
+  --group-id "$(python3 -c 'import json; print(json.load(open("db-dr-reports/DR-TEST-001/01.network-before.json"))["database_security_group"])')" \
   --ip-permissions file://db-dr-reports/DR-TEST-001/01.network-restore.json
 ```
 
