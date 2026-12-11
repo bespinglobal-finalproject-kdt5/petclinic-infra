@@ -41,3 +41,8 @@ output "viewer_certificate_arn" {
 output "waf_rule_metrics" {
   value = { for name in keys(local.monitored_waf_groups) : "AWS-${name}" => "AWS-${name}" }
 }
+
+# [변경] : 운영에서 실제 관리하는 공개 존을 DR 자동화에 전달해 같은 이름의 다른 존을 선택하지 않는다.
+output "public_zone_id" {
+  value = aws_route53_zone.delegated.zone_id
+}

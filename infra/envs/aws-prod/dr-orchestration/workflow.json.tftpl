@@ -1,0 +1,243 @@
+{
+  "Comment": "PDF 런북 자동화. DB 코드는 변경하지 않고 기존 실행 완료를 기다린다.",
+  "StartAt": "BackupDNS",
+  "TimeoutSeconds": 86400,
+  "States": {
+    "BackupDNS": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "backup",
+        "data.$": "$"
+      },
+      "ResultPath": "$.backup",
+      "Next": "InitializeHealthCheck"
+    },
+    "StartActivation": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::states:startExecution",
+      "Parameters": {
+        "StateMachineArn": "${activation_arn}",
+        "Name.$": "States.Format('{}-front', $.incident_id)",
+        "Input": {
+          "incident_id.$": "$.incident_id",
+          "AWS_STEP_FUNCTIONS_STARTED_BY_EXECUTION_ID.$": "$$.Execution.Id"
+        }
+      },
+      "ResultPath": "$.activation",
+      "Next": "PollFront"
+    },
+    "PollFront": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "poll_front",
+        "data.$": "$"
+      },
+      "ResultPath": "$.front",
+      "Next": "FrontReady"
+    },
+    "FrontReady": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.front.ready",
+          "BooleanEquals": true,
+          "Next": "PollDB"
+        }
+      ],
+      "Default": "WaitFront"
+    },
+    "WaitFront": {
+      "Type": "Wait",
+      "Seconds": 20,
+      "Next": "PollFront"
+    },
+    "PollDB": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "poll_db",
+        "data.$": "$"
+      },
+      "ResultPath": "$.db",
+      "Next": "DBReady"
+    },
+    "DBReady": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.db.ready",
+          "BooleanEquals": true,
+          "Next": "CheckService"
+        }
+      ],
+      "Default": "WaitDB"
+    },
+    "WaitDB": {
+      "Type": "Wait",
+      "Seconds": 20,
+      "Next": "PollDB"
+    },
+    "CheckService": {
+      "Type": "Task",
+      "Resource": "${azure_arn}",
+      "Parameters": {
+        "expected_ip.$": "$.front.azure_ip",
+        "operation_url.$": "$.service.operation_url"
+      },
+      "ResultPath": "$.service",
+      "Next": "ServiceReady"
+    },
+    "ServiceReady": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.service.ready",
+          "BooleanEquals": true,
+          "Next": "PrepareDNS"
+        }
+      ],
+      "Default": "WaitService"
+    },
+    "WaitService": {
+      "Type": "Wait",
+      "Seconds": 20,
+      "Next": "CheckService"
+    },
+    "PrepareDNS": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "plan_dns",
+        "data.$": "$"
+      },
+      "ResultPath": "$.dns",
+      "Next": "WaitForDNSApproval"
+    },
+    "WaitForDNSApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": {
+        "FunctionName": "${worker_arn}",
+        "Payload": {
+          "action": "await_dns",
+          "execution_arn.$": "$$.Execution.Id",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+      "ResultPath": "$.dns_approval",
+      "Next": "DNSDecision"
+    },
+    "DNSDecision": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.dns_approval.approved",
+          "BooleanEquals": true,
+          "Next": "RecheckService"
+        }
+      ],
+      "Default": "Rejected"
+    },
+    "RecheckService": {
+      "Type": "Task",
+      "Resource": "${azure_arn}",
+      "Parameters": {
+        "expected_ip.$": "$.front.azure_ip",
+        "operation_url.$": "$.service.operation_url"
+      },
+      "ResultPath": "$.service_recheck",
+      "Next": "RecheckReady"
+    },
+    "RecheckReady": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.service_recheck.ready",
+          "BooleanEquals": true,
+          "Next": "SwitchDNS"
+        }
+      ],
+      "Default": "Rejected"
+    },
+    "SwitchDNS": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "change_dns",
+        "data.$": "$"
+      },
+      "ResultPath": "$.change",
+      "Next": "PollChange"
+    },
+    "PollChange": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "poll_change",
+        "data.$": "$"
+      },
+      "ResultPath": "$.change_status",
+      "Next": "ChangeReady"
+    },
+    "ChangeReady": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.change_status.ready",
+          "BooleanEquals": true,
+          "Next": "ExternalCheck"
+        }
+      ],
+      "Default": "WaitChange"
+    },
+    "WaitChange": {
+      "Type": "Wait",
+      "Seconds": 20,
+      "Next": "PollChange"
+    },
+    "ExternalCheck": {
+      "Type": "Task",
+      "Resource": "${worker_arn}",
+      "Parameters": {
+        "action": "external_check",
+        "data.$": "$"
+      },
+      "ResultPath": "$.verification",
+      "Next": "ExternalReady"
+    },
+    "ExternalReady": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.verification.ready",
+          "BooleanEquals": true,
+          "Next": "Done"
+        }
+      ],
+      "Default": "WaitExternal"
+    },
+    "WaitExternal": {
+      "Type": "Wait",
+      "Seconds": 30,
+      "Next": "ExternalCheck"
+    },
+    "Done": {
+      "Type": "Succeed"
+    },
+    "Rejected": {
+      "Type": "Fail",
+      "Error": "DNSNotApprovedOrServiceNotReady",
+      "Cause": "DNS를 변경하지 않습니다. DB·앱은 자동 원복하지 않습니다."
+    },
+    "InitializeHealthCheck": {
+      "Type": "Pass",
+      "Result": {
+        "operation_url": null
+      },
+      "ResultPath": "$.service",
+      "Next": "StartActivation"
+    }
+  }
+}
