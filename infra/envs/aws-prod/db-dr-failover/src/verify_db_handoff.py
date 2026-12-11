@@ -5,7 +5,6 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import time
 
 
 def main():
@@ -18,8 +17,8 @@ def main():
     receipt = json.loads((root / (incident + '-cutover')).read_text())['output']
     if (receipt.get('handoff_id') != handoff or not receipt.get('ready_for_app') or
             not receipt.get('subscription_disabled') or receipt.get('workers') != 0 or
-            not receipt.get('sequence_corrected') or time.time() - receipt['observed_at'] > 900):
-        raise RuntimeError('DB 전환 완료 증거 불일치·만료')
+            not receipt.get('sequence_corrected')):
+        raise RuntimeError('DB 전환 완료 증거 불일치')
     if host != 'sample-kc-dev-db-1.postgres.database.azure.com' or database != 'petclinic':
         raise RuntimeError('기존 기동 코드의 DB 대상 불일치')
     env = dict(os.environ, PGHOST=host, PGDATABASE=database, PGPORT='5432',

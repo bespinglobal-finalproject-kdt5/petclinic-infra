@@ -14,6 +14,23 @@ variable "azure_client_id" {
   type = string
 }
 
+variable "db_failover_state_machine_arn" {
+  type        = string
+  default     = null
+  description = "Gateway 준비 성공 후 자동 시작할 DB DR 상태 머신. null이면 앞단만 수행한다."
+}
+
+variable "db_source_workload_user" {
+  type = string
+  # [변경] : 관리자 계정 차단을 방지하고 실제 WAS 전용 계정만 사용한다.
+  default     = "petclinic_app"
+  description = "현재 EKS의 WAS가 사용하는 AWS DB 계정. 복제 계정과는 별개다."
+  validation {
+    condition     = var.db_source_workload_user == "petclinic_app"
+    error_message = "DB 차단 대상은 전용 계정 petclinic_app만 허용합니다."
+  }
+}
+
 data "aws_caller_identity" "current" {}
 
 locals {
@@ -120,11 +137,15 @@ resource "aws_iam_role_policy" "workflow" {
   role = aws_iam_role.workflow.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
+    Statement = concat([{
       Effect   = "Allow"
       Action   = "lambda:InvokeFunction"
       Resource = aws_lambda_function.activate.arn
-    }]
+      }], var.db_failover_state_machine_arn == null ? [] : [{
+      Effect   = "Allow"
+      Action   = "states:StartExecution"
+      Resource = var.db_failover_state_machine_arn
+    }])
   })
 }
 
@@ -135,7 +156,7 @@ resource "aws_sfn_state_machine" "activate" {
   definition = jsonencode({
     StartAt        = "StartVM"
     TimeoutSeconds = 1800
-    States = {
+    States = merge({
       StartVM = {
         Type     = "Task"
         Resource = "arn:aws:states:::lambda:invoke"
@@ -178,7 +199,7 @@ resource "aws_sfn_state_machine" "activate" {
       GatewayResult = {
         Type = "Choice"
         Choices = [
-          { Variable = "$.gateway.response.result", StringEquals = "ready", Next = "Done" },
+          { Variable = "$.gateway.response.result", StringEquals = "ready", Next = var.db_failover_state_machine_arn == null ? "Done" : "StartDatabase" },
           { Variable = "$.gateway.response.result", StringEquals = "pending", Next = "WaitGateway" }
         ]
         Default = "UnexpectedResult"
@@ -190,7 +211,24 @@ resource "aws_sfn_state_machine" "activate" {
       }
       Done             = { Type = "Succeed" }
       UnexpectedResult = { Type = "Fail", Error = "UnexpectedAzureResult" }
-    }
+      }, var.db_failover_state_machine_arn == null ? {} : {
+      StartDatabase = {
+        Type     = "Task"
+        Resource = "arn:aws:states:::states:startExecution"
+        Parameters = {
+          StateMachineArn = var.db_failover_state_machine_arn
+          "Name.$"        = "States.Format('{}-db', $.vm.incident_id)"
+          Input = {
+            "incident.$"                                   = "$.vm.incident_id"
+            mode                                           = "prepare"
+            source_workload_user                           = var.db_source_workload_user
+            "AWS_STEP_FUNCTIONS_STARTED_BY_EXECUTION_ID.$" = "$$.Execution.Id"
+          }
+        }
+        ResultPath = "$.database"
+        Next       = "Done"
+      }
+    })
   })
 
   depends_on = [aws_iam_role_policy.workflow]

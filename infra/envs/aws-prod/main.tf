@@ -133,4 +133,7 @@ module "dr_activation" {
 
   azure_tenant_id = var.azure_tenant_id
   azure_client_id = var.azure_client_id
+  # IAM 실행 역할은 앞단에서 재사용하되, 실행 순서는 Gateway 준비 성공 이후로 연결한다.
+  db_failover_state_machine_arn = var.enable_db_dr_failover ? module.db_dr_failover[0].state_machine_arn : null
+  db_source_workload_user       = var.db_dr_source_workload_user
 }

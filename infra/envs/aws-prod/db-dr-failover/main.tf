@@ -6,7 +6,7 @@ locals {
   workflow_name = "petclinic-db-failover"
   zip_path      = "${path.module}/dist/db-failover.zip"
   workflow_arn  = "arn:aws:states:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:stateMachine:${local.workflow_name}"
-  source_files  = ["lambda_function.py", "worker.py", "app_worker.py", "probe.py", "patch_start_dr.py", "verify_db_handoff.py"]
+  source_files  = ["lambda_function.py", "worker.py", "app_worker.py", "probe.py", "patch_start_dr.py", "verify_db_handoff.py", "approval.py"]
   build         = try(jsondecode(file("${path.module}/dist/build-manifest.json")), {})
 }
 
@@ -21,25 +21,11 @@ resource "aws_cloudwatch_log_group" "lambda" {
 resource "aws_iam_role_policy" "execution_extra" {
   name = "petclinic-db-failover-extra"
   role = var.execution_role_name
-  # 공식 EC2/Logs 권한 정의 기준. 조회는 리소스 범위 지정이 지원되지 않는다.
+  # [변경] : DB Lambda의 추가 권한은 자신의 로그 기록으로만 제한한다.
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      {
-        Sid      = "DescribeSeoulSecurityGroupRules"
-        Effect   = "Allow"
-        Action   = "ec2:DescribeSecurityGroupRules"
-        Resource = "*"
-        Condition = {
-          StringEquals = { "aws:RequestedRegion" = "ap-northeast-2" }
-        }
-      },
-      {
-        Sid      = "FencePetclinicRdsOnly"
-        Effect   = "Allow"
-        Action   = "ec2:RevokeSecurityGroupIngress"
-        Resource = "arn:aws:ec2:ap-northeast-2:${data.aws_caller_identity.current.account_id}:security-group/${var.rds_security_group_id}"
-      },
+      # [변경] : SG 조회·삭제 기능 제거에 맞춰 해당 EC2 권한도 부여하지 않는다.
       {
         Sid      = "WriteDbFailoverLogsOnly"
         Effect   = "Allow"
@@ -62,11 +48,9 @@ resource "aws_lambda_function" "db" {
 
   environment {
     variables = {
-      AZURE_TENANT_ID           = var.azure_tenant_id
-      AZURE_CLIENT_ID           = var.azure_client_id
-      RDS_SECURITY_GROUP_ID     = var.rds_security_group_id
-      WRITER_SECURITY_GROUP_IDS = jsonencode(sort(tolist(var.writer_security_group_ids)))
-      SOURCE_DB_HOST            = var.source_db_host
+      AZURE_TENANT_ID = var.azure_tenant_id
+      AZURE_CLIENT_ID = var.azure_client_id
+      SOURCE_DB_HOST  = var.source_db_host
     }
   }
 

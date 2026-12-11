@@ -19,7 +19,7 @@ def main():
     if not args.sdk_zip.is_file():
         parser.error("기존 검증된 DR Lambda ZIP을 --sdk-zip으로 지정하세요")
     sdk_bytes = args.sdk_zip.read_bytes()
-    names = ("lambda_function.py", "worker.py", "app_worker.py", "probe.py", "patch_start_dr.py", "verify_db_handoff.py")
+    names = ("lambda_function.py", "worker.py", "app_worker.py", "probe.py", "patch_start_dr.py", "verify_db_handoff.py", "approval.py")
     sources = {name: (root / "src" / name).read_bytes() for name in names}
 
     def write(bundle, name, data):
