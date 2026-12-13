@@ -241,9 +241,10 @@ resource "aws_sfn_state_machine" "activate" {
         Default = "UnexpectedResult"
       }
       WaitGateway = {
-        Type        = "Wait"
-        SecondsPath = "$.gateway.response.wait_seconds"
-        Next        = "EnsureGateway"
+        # [변경]: Gateway 준비 재조회는 Azure 응답의 간격 대신 요청한 5분 간격으로 고정한다.
+        Type    = "Wait"
+        Seconds = 300
+        Next    = "EnsureGateway"
       }
       # [변경]: VM Running·사설 IP 결과를 사람이 확인한 뒤에만 다음 작업을 허용한다.
       VmResult = {
@@ -455,7 +456,8 @@ locals {
       ]
       Default = "DbBlocked"
     }
-    (phase.wait)    = { Type = "Wait", Seconds = 15, Next = phase.restore }
+    # [변경]: 계정 차단·데이터 비교 결과의 재조회 간격을 30초로 통일한다.
+    (phase.wait)    = { Type = "Wait", Seconds = 30, Next = phase.restore }
     (phase.restore) = { Type = "Pass", OutputPath = "$.request", Next = task }
   } if var.db_function_arn != null]...)
 }
