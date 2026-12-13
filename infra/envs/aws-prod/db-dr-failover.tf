@@ -17,7 +17,7 @@ variable "db_dr_source_workload_user" {
 
 module "db_dr_failover" {
   count  = var.enable_db_dr_failover ? 1 : 0
-  source = "./db-dr-failover"
+  source = "./dr-failover/db"
 
   providers = { aws = aws.us_east_1 }
 
@@ -30,10 +30,10 @@ module "db_dr_failover" {
 
 output "db_dr_failover" {
   value = var.enable_db_dr_failover ? {
-    function_arn          = module.db_dr_failover[0].function_arn
-    state_machine_arn     = module.db_dr_failover[0].state_machine_arn
-    log_group_name        = module.db_dr_failover[0].log_group_name
-    approval_function_arn = module.db_dr_failover[0].approval_function_arn
+    function_arn      = module.db_dr_failover[0].function_arn
+    state_machine_arn = module.db_dr_failover[0].state_machine_arn
+    log_group_name    = module.db_dr_failover[0].log_group_name
+
   } : null
 }
 
