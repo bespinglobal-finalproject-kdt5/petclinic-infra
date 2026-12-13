@@ -34,7 +34,7 @@ resource "aws_db_instance" "petclinic" {
   identifier          = "petclinic-db"
   engine              = "postgres"
   engine_version      = "16"
-  instance_class      = "db.m7g.large"
+  instance_class      = "db.m8g.large"
 
   # 최초 데이터베이스와 관리자 계정
   db_name             = "petclinic"
