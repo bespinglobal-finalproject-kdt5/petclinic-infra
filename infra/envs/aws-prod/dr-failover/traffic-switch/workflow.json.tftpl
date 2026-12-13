@@ -1,0 +1,162 @@
+{
+  "States": {
+    "Route53TrafficRequest": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 200,
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "action": "traffic_context",
+          "execution_arn.$": "$$.Execution.Id",
+          "db_result.$": "$"
+        }
+      },
+      "OutputPath": "$.Payload",
+      "Next": "AzureServiceTest"
+    },
+    "AzureServiceTest": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 200,
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "action": "traffic_service_check",
+          "data.$": "$"
+        }
+      },
+      "Next": "AzureServiceReadyCheck",
+      "OutputPath": "$.Payload",
+      "Comment": "[변경]: 서비스 결과 정리를 검사 Task 출력에 합쳐 별도 Pass 없이 다음 단계로 전달한다."
+    },
+    "AzureServiceReadyCheck": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.service.ready",
+          "BooleanEquals": true,
+          "Next": "Route53TrafficPlan"
+        }
+      ],
+      "Default": "WaitAzureService"
+    },
+    "WaitAzureService": {
+      "Type": "Wait",
+      "Seconds": 15,
+      "Next": "AzureServiceTest"
+    },
+    "Route53TrafficPlan": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 200,
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "action": "traffic_plan_dns",
+          "data.$": "$"
+        }
+      },
+      "Next": "Route53TrafficApproval",
+      "OutputPath": "$.Payload",
+      "Comment": "[변경]: 변경안 생성 결과를 승인 Task 입력에 바로 표시한다."
+    },
+    "Route53TrafficApproval": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "TimeoutSeconds": 86400,
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "action": "await_dns",
+          "incident_id.$": "$.incident_id",
+          "execution_arn.$": "$$.Execution.Id",
+          "task_token.$": "$$.Task.Token"
+        }
+      },
+      "ResultPath": "$.dns_approval",
+      "Next": "Route53TrafficChange"
+    },
+    "Route53TrafficChange": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 200,
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "action": "traffic_change_dns",
+          "data.$": "$"
+        }
+      },
+      "Next": "Route53ChangeCheck",
+      "OutputPath": "$.Payload",
+      "Comment": "[변경]: 변경 ID·확인 제한 시간을 제출 Task 출력에 합쳐 바로 전파 확인을 시작한다."
+    },
+    "Route53ChangeCheck": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 200,
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "action": "traffic_poll_dns",
+          "data.$": "$"
+        }
+      },
+      "ResultSelector": {
+        "value.$": "$.Payload"
+      },
+      "ResultPath": "$.dns_status",
+      "Next": "Route53ChangeReadyCheck"
+    },
+    "Route53ChangeReadyCheck": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.dns_status.value.ready",
+          "BooleanEquals": true,
+          "Next": "PublicDnsHttpsCheck"
+        }
+      ],
+      "Default": "WaitRoute53Change"
+    },
+    "WaitRoute53Change": {
+      "Type": "Wait",
+      "Seconds": 10,
+      "Next": "Route53ChangeCheck"
+    },
+    "PublicDnsHttpsCheck": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "TimeoutSeconds": 200,
+      "Parameters": {
+        "FunctionName": "${lambda_arn}",
+        "Payload": {
+          "action": "traffic_external_check",
+          "data.$": "$"
+        }
+      },
+      "ResultSelector": {
+        "value.$": "$.Payload"
+      },
+      "ResultPath": "$.external",
+      "Next": "PublicDnsHttpsReadyCheck"
+    },
+    "PublicDnsHttpsReadyCheck": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.external.value.ready",
+          "BooleanEquals": true,
+          "Next": "Done"
+        }
+      ],
+      "Default": "WaitPublicDns"
+    },
+    "WaitPublicDns": {
+      "Type": "Wait",
+      "Seconds": 20,
+      "Next": "PublicDnsHttpsCheck"
+    }
+  }
+}
