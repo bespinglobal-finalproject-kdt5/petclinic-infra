@@ -8,15 +8,85 @@ import subprocess
 import base64
 import tempfile
 import time
+import re
+import shlex
 
 ROOT = Path('/var/lib/petclinic-db-dr')
 
 
-def run(args, timeout=60):
-    result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+# [변경]: 원본 환경변수·명령 인수는 출력하지 않고 알려진 비밀값과 인증 관련 줄을 마스킹한다.
+def safe_text(value, limit=12000):
+    if isinstance(value, bytes):
+        value = value.decode('utf-8', errors='replace')
+    value = str(value or '')
+    secrets = [v for k, v in os.environ.items()
+               if re.search(r'password|secret|token|credential|api_key', k, re.I) and v]
+    try:
+        for line in Path('/run/petclinic.env').read_text().splitlines():
+            key, separator, raw = line.removeprefix('export ').partition('=')
+            if separator and re.search(r'password|secret|token|credential|api_key', key, re.I):
+                secrets.extend(shlex.split(raw))
+    except (OSError, ValueError):
+        # 비밀값을 읽지 못하면 출력 내용을 보수적으로 숨긴다.
+        return '[출력 마스킹: 런타임 비밀값을 확인할 수 없음]'
+    for secret in sorted(set(secrets), key=len, reverse=True):
+        value = value.replace(secret, '[REDACTED]')
+    value = '\n'.join('[REDACTED: 인증 관련 출력]' if re.search(
+        r'password|secret|token|authorization|credential|jdbc:|https?://[^\s]+[?@]', line, re.I)
+        else line for line in value.splitlines())
+    return value[-limit:]
+
+
+class AppCommandError(RuntimeError):
+    def __init__(self, operation, kind, returncode, stdout, stderr):
+        self.details = {'operation': operation, 'kind': kind, 'exit_code': returncode,
+                        'stdout': safe_text(stdout), 'stderr': safe_text(stderr)}
+        super().__init__(operation + ': ' + kind)
+
+
+def run(args, timeout=60, operation='app_command'):
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        raise AppCommandError(operation, 'timeout', None, error.stdout, error.stderr) from None
     if result.returncode:
-        raise RuntimeError('기존 컨테이너 작업 실패. 실제 상태를 조사하세요')
+        raise AppCommandError(operation, 'nonzero_exit', result.returncode,
+                              result.stdout, result.stderr)
     return result.stdout
+
+
+def error_details(error):
+    return error.details if isinstance(error, AppCommandError) else {
+        'operation': 'app_preparation', 'kind': type(error).__name__,
+        'message': safe_text(str(error), 1000)}
+
+
+def failure_report(error):
+    # [변경]: Azure 출력 제한으로 잘려도 조사할 수 있게 VM에는 상세본을, 콘솔에는 작은 요약을 남긴다.
+    report = {'status': 'failed', 'incident': CONFIG.get('incident'),
+              'mode': CONFIG.get('mode'), 'error': error_details(error)}
+    if getattr(error, 'cleanup_error', None):
+        report['cleanup_error'] = error_details(error.cleanup_error)
+    name = CONFIG.get('incident', '') + '-start_app-error.json'
+    if re.fullmatch(r'[A-Za-z0-9-]{1,40}-start_app-error.json', name):
+        try:
+            path = ROOT / name
+            path.write_text(json.dumps(report, ensure_ascii=True))
+            path.chmod(0o600)
+            report['diagnostic_file'] = str(path)
+        except OSError:
+            report['diagnostic_save_failed'] = True
+    for key in ('error', 'cleanup_error'):
+        if key in report:
+            report[key] = {k: v[-220:] if isinstance(v, str) else v
+                           for k, v in report[key].items()}
+    while len(json.dumps(report, ensure_ascii=True).encode()) > 3500:
+        for key in ('error', 'cleanup_error'):
+            for field in ('stdout', 'stderr', 'message'):
+                if isinstance(report.get(key, {}).get(field), str):
+                    value = report[key][field]
+                    report[key][field] = value[len(value) // 2:]
+    return report
 
 
 # [변경] : 앱 기동 승인·DB 인계 증거 검증 후에만 기존 start-dr.sh app-start를 실행한다.
@@ -38,7 +108,7 @@ def main():
             with tempfile.TemporaryDirectory(prefix='petclinic-app-support-') as directory:
                 for name in ('patch_start_dr.py', 'verify_db_handoff.py'):
                     Path(directory, name).write_bytes(base64.b64decode(SUPPORT[name]))
-                run(['python3', str(Path(directory, 'patch_start_dr.py'))])
+                run(['python3', str(Path(directory, 'patch_start_dr.py'))], operation='install_app_support')
         if ('# DB_DR_APP_START_V1' not in script.read_text() or
                 not script.with_name('verify_db_handoff.py').is_file()):
             raise RuntimeError('기존 컨테이너 기동 코드의 app-start 사전 설치가 필요합니다')
@@ -59,9 +129,15 @@ def main():
         marker.write_text(json.dumps({'request_hash': request_hash, 'status': 'STARTED'}))
         # [변경] : 사전 중단 단계는 없애고 승인된 DB 인계 이후 앱 기동만 담당한다.
         try:
-            run(['/opt/petclinic-dr/start-dr.sh', 'app-start', incident, CONFIG['handoff_id']], timeout=600)
-        except Exception:
-            run(['docker', 'stop', '--time', '30', 'petclinic-web', 'petclinic-was'], timeout=90)
+            run(['/opt/petclinic-dr/start-dr.sh', 'app-start', incident, CONFIG['handoff_id']],
+                timeout=600, operation='start_dr_app')
+        except Exception as original_error:
+            # [변경]: 정리 실패가 최초 기동 오류를 덮어쓰지 않도록 별도로 보존한다.
+            try:
+                run(['docker', 'stop', '--time', '30', 'petclinic-web', 'petclinic-was'],
+                    timeout=90, operation='stop_failed_app')
+            except Exception as cleanup_error:
+                original_error.cleanup_error = cleanup_error
             raise
         details = {'was_ready': True, 'web_ready': True, 'api_read_tested': True,
                    'api_write_tested': False, 'dns_changed': False,
@@ -77,6 +153,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except Exception:
-        print(json.dumps({'status': 'failed', 'reason': '컨테이너 단계 실패. DB를 자동 복원하지 마세요'}))
+    except Exception as error:
+        print(json.dumps(failure_report(error), ensure_ascii=True))
         raise SystemExit(1)

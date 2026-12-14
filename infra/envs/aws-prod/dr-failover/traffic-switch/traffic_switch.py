@@ -82,6 +82,14 @@ def gateway_check(event):
     operation_url = event.get('operation_url')
     health, headers = (azure.call('GET', operation_url) if operation_url else
                        azure.call('POST', f'{azure.gateway}/backendhealth?api-version={NETWORK_API}'))
+    # [변경]: 비동기 조회의 JSON null은 준비 중으로 처리하고 기존 조회 주소를 유지한다.
+    # 실제 Healthy·HTTPS 검증 전에는 DNS 변경안 단계로 진행하지 않는다.
+    if health is None:
+        return {'ready': False, 'gateway_public_ip': ip,
+                'operation_url': headers.get('Location') or headers.get('Azure-AsyncOperation') or operation_url,
+                'reason': 'backend_health_pending'}
+    if not isinstance(health, dict):
+        raise ValueError('Backend health 응답 형식이 올바르지 않습니다')
     if str(health.get('status', '')).lower() in ('failed', 'canceled', 'cancelled'):
         raise ValueError('Backend health 비동기 조회 실패')
     if operation_url and str(health.get('status', '')).lower() in ('inprogress', 'running', 'accepted'):

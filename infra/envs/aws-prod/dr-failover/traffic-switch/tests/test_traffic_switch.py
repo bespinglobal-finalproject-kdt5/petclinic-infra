@@ -204,6 +204,38 @@ class TrafficTests(unittest.TestCase):
         self.assertFalse(result['ready'])
         self.m.https_checks.assert_not_called()
 
+    def test_null_backend_health_preserves_async_location(self):
+        url = 'https://management.azure.com/health-operation'
+        azure, module = self.gateway(None, {'Location': url})
+        with patch.dict(sys.modules, {'lambda_function': module}):
+            result = self.m.gateway_check({'expected_ip': IP})
+        self.assertFalse(result['ready'])
+        self.assertEqual(result['operation_url'], url)
+        self.m.https_checks.assert_not_called()
+        self.write.change_resource_record_sets.assert_not_called()
+
+    def test_null_poll_keeps_existing_operation_without_starting_new_query(self):
+        url = 'https://management.azure.com/health-operation'
+        azure, module = self.gateway(None)
+        with patch.dict(sys.modules, {'lambda_function': module}):
+            result = self.m.gateway_check({'expected_ip': IP, 'operation_url': url})
+        azure.call.assert_called_once_with('GET', url)
+        self.assertFalse(result['ready'])
+        self.assertEqual(result['operation_url'], url)
+        self.m.https_checks.assert_not_called()
+
+    def test_null_without_operation_and_invalid_body_never_pass(self):
+        azure, module = self.gateway(None)
+        with patch.dict(sys.modules, {'lambda_function': module}):
+            result = self.m.gateway_check({'expected_ip': IP})
+        self.assertFalse(result['ready'])
+        self.assertIsNone(result['operation_url'])
+        azure.call.return_value = ([], {})
+        with patch.dict(sys.modules, {'lambda_function': module}), self.assertRaises(ValueError):
+            self.m.gateway_check({'expected_ip': IP})
+        self.m.https_checks.assert_not_called()
+        self.write.change_resource_record_sets.assert_not_called()
+
     def test_healthy_backend_then_https_reads(self):
         azure, module = self.gateway({'backendAddressPools': [{'backendHttpSettingsCollection': [{'servers': [{'address': '10.30.0.4', 'health': 'Healthy'}]}]}]})
         with patch.dict(sys.modules, {'lambda_function': module}):
