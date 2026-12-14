@@ -21,7 +21,7 @@ resource "azurerm_postgresql_flexible_server" "flexible_server" {
   administrator_login    = var.db_administrator_login
   administrator_password = var.db_administrator_password
 
-  sku_name     = "B_Standard_B2ats_v2"
+  sku_name     = "GP_Standard_D2ds_v5"
   version      = "16"
   storage_mb   = 32768
   storage_tier = "P4"
