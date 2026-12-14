@@ -39,6 +39,22 @@ resource "azurerm_network_security_group" "vm" {
     source_address_prefix      = azurerm_subnet.appgw.address_prefixes[0]
     destination_address_prefix = "*"
   }
+
+  # Azure에 등록된 단일 IP 표기를 유지한다. Grafana 조회 권한과 SSH 권한은 따로 관리한다.
+  dynamic "security_rule" {
+    for_each = var.vm_ssh_extra_ip == "" ? [] : [var.vm_ssh_extra_ip]
+    content {
+      name                       = "test-min"
+      priority                   = 120
+      direction                  = "Inbound"
+      access                     = "Allow"
+      protocol                   = "Tcp"
+      source_port_range          = "*"
+      destination_port_range     = "22"
+      source_address_prefix      = security_rule.value
+      destination_address_prefix = "*"
+    }
+  }
 }
 
 resource "azurerm_network_interface" "vm" {
