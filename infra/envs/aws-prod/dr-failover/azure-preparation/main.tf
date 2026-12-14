@@ -112,6 +112,11 @@ resource "aws_lambda_function" "activate" {
   # [변경]: Backend health·HTTPS·API 조회를 같은 Lambda에서 처리할 실행 시간을 확보한다.
   timeout = 180
 
+  # 노드 교체 동안 운영의 DR 시작 Lambda ZIP을 유지한다.
+  lifecycle {
+    ignore_changes = [source_code_hash]
+  }
+
   environment {
     variables = {
       AZURE_TENANT_ID              = var.azure_tenant_id
