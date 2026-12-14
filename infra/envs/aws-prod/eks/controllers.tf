@@ -13,6 +13,9 @@ locals {
   asg_name = aws_eks_node_group.app.resources[0].autoscaling_groups[0].name
   # [추가] 기존 app ASG와 함께 신규 Ubuntu ASG 이름도 참조한다.
   ubuntu_asg_name = aws_eks_node_group.app_m7i_ubuntu.resources[0].autoscaling_groups[0].name
+
+  al2023_asg_name = aws_eks_node_group.app_m7i_al2023.resources[0].autoscaling_groups[0].name
+
   discovery_tags = {
     "k8s.io/cluster-autoscaler/enabled"             = "true"
     "k8s.io/cluster-autoscaler/${var.cluster_name}" = "owned"
@@ -67,6 +70,16 @@ resource "aws_autoscaling_group_tag" "discovery_ubuntu" {
   }
 }
 
+resource "aws_autoscaling_group_tag" "discovery_al2023" {
+  for_each               = local.discovery_tags
+  autoscaling_group_name = local.al2023_asg_name
+  tag {
+    key                 = each.key
+    value               = each.value
+    propagate_at_launch = true
+  }
+}
+
 resource "aws_iam_role_policy" "ca" {
   name = "cluster-autoscaler"
   role = aws_iam_role.controller["ca"].name
@@ -91,6 +104,8 @@ resource "aws_iam_role_policy" "ca" {
         Resource = [
           "arn:aws:autoscaling:${var.aws_region}:${var.aws_account_id}:autoScalingGroup:*:autoScalingGroupName/${local.asg_name}",
           "arn:aws:autoscaling:${var.aws_region}:${var.aws_account_id}:autoScalingGroup:*:autoScalingGroupName/${local.ubuntu_asg_name}",
+          "arn:aws:autoscaling:${var.aws_region}:${var.aws_account_id}:autoScalingGroup:*:autoScalingGroupName/${local.al2023_asg_name}",
+
         ]
         Condition = { StringEquals = {
           "aws:ResourceTag/k8s.io/cluster-autoscaler/enabled"             = "true"
