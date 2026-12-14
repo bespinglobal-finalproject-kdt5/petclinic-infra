@@ -32,6 +32,9 @@ locals {
     "db/host"                   = local.kubernetes_deploy.db.host
     "db/port"                   = tostring(local.kubernetes_deploy.db.port)
     "db/name"                   = local.kubernetes_deploy.db.name
+    "db/proxy-host"             = module.seoul_vpc1.db_proxy_endpoint
+    "db/proxy-user"             = module.seoul_vpc1.db_proxy_username
+    "workloads/was-role-arn"    = module.eks.was_proxy_role_arn
   }
 }
 
