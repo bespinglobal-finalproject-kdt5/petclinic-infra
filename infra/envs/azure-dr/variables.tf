@@ -19,6 +19,19 @@ variable "my_ip" {
   type = string
 }
 
+variable "vm_ssh_extra_ip" {
+  type        = string
+  nullable    = false
+  description = "서비스 VM의 test-min 규칙으로 SSH를 허용할 추가 IPv4 주소 한 개. 해제하려면 빈 문자열을 명시한다."
+
+  validation {
+    condition = var.vm_ssh_extra_ip == "" || (
+      can(cidrnetmask("${var.vm_ssh_extra_ip}/32")) && var.vm_ssh_extra_ip != var.my_ip
+    )
+    error_message = "my_ip와 다른 IPv4 주소 한 개를 CIDR 없이 입력하거나 빈 문자열로 해제하세요."
+  }
+}
+
 variable "vm_admin_username" {
   type    = string
   default = "azureuser"

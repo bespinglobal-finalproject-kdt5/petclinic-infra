@@ -9,7 +9,7 @@
 | 항목 | 현재 기준 |
 |---|---|
 | VNet | `Services-VNet` `10.30.0.0/24`. `GatewaySubnet` `10.30.0.96/27` 위에 `Pet-DR-vpngw`(VpnGw1AZ, 라우트 기반). 복제 구독 host는 아직 NLB다 |
-| 프라이빗 | `Pet-DR-private-1` `10.30.0.0/27`, Ubuntu 24.04 서비스 VM. 현재 크기는 `Standard_D4s_v5`, 사설 IP는 고정 `10.30.0.4`, 시스템 할당 관리 ID 사용. SSH 22는 `my_ip`만 허용 |
+| 프라이빗 | `Pet-DR-private-1` `10.30.0.0/27`, Ubuntu 24.04 서비스 VM. 현재 크기는 `Standard_D4s_v5`, 사설 IP는 고정 `10.30.0.4`, 시스템 할당 관리 ID 사용. SSH 22는 `my_ip`와 별도 승인한 `vm_ssh_extra_ip`만 허용 |
 | 웹 진입 경로 | `Pet-DR-public-1` `10.30.0.64/27`의 기존 Application Gateway가 서비스 VM `10.30.0.4:80`으로 연결. 서비스 VM 보안그룹은 이 서브넷에서 오는 80번 요청을 허용 |
 | DB | `Pet-DR-db-1` `10.30.0.32/27` 위임, PostgreSQL 16 Flexible Server, `Standard_B2ats_v2`(2 vCore, 1 GiB), 공인 접속 꺼짐 |
 | NAT | VM·DB 서브넷이 인터넷으로 송신할 때 `Public-IP`를 쓴다. 서울 사설 RDS로의 접근에는 두 클라우드 사이의 라우팅이 별도로 필요하다. |
@@ -17,6 +17,16 @@
 | 자격 증명과 state | Azure CLI로 로그인한 운영자가 Entra ID로 전용 Blob 컨테이너에 접근한다. DB 관리자 비밀번호가 포함되는 state는 팀 배포 권한으로 보호한다. |
 | 환경 태그 | DR 환경의 `environment` 값은 `azure_dr` |
 | 후속 | 컨테이너, Route 53 80/443 |
+
+### 서비스 VM의 추가 SSH 접속
+
+[vm.tf](vm.tf)의 `Pet-DR-vm-nsg`는 기존 `ssh-from-laptop` 외에 `test-min` 규칙으로 승인된 IPv4 한 개에서 들어오는 TCP 22를 허용한다. 우선순위는 120이다. 보안그룹 내부 규칙이므로 별도 import는 필요 없다. Grafana 웹 접속 권한과 독립적으로 관리한다.
+
+운영자는 아래 주소를 확인하고 비공개 입력 `vm_ssh_extra_ip`에 CIDR 없이 넣는다. 입력 누락으로 기존 규칙이 삭제되지 않도록 기본값을 두지 않았다. 새 환경에서 추가 접속이 필요 없거나 기존 규칙을 해제할 때만 빈 문자열을 넣는다. 해제 전에는 기존 SSH 경로로 접속할 수 있는지 확인한다.
+
+```bash
+az network nsg rule show -g FINAL --nsg-name Pet-DR-vm-nsg -n test-min --query sourceAddressPrefix -o tsv
+```
 
 ### Grafana 웹 접속 및 게이트웨이 진단 설정
 
@@ -31,7 +41,7 @@
 
 #### 기존 운영 환경에서 처음 연결할 때
 
-두 설정은 포털에서 이미 생성했다. 기존 NSG는 인라인 규칙을 사용하므로 별도 규칙 리소스로 가져오지 않는다. 기존 비공개 입력 파일에 `grafana_viewer_ip`를 추가한다. Azure CLI에서 아래 명령으로 현재 승인한 주소를 확인할 수 있다.
+두 설정은 포털에서 이미 생성했다. 기존 NSG는 인라인 규칙을 사용하므로 별도 규칙 리소스로 가져오지 않는다. 기존 비공개 입력 파일에 `vm_ssh_extra_ip`와 `grafana_viewer_ip`를 각각 지정한다. Azure CLI에서 아래 명령으로 현재 승인한 주소를 확인할 수 있다.
 
 ```bash
 az network nsg rule show -g FINAL --nsg-name Pet-DR-grafana-nsg \
@@ -85,7 +95,7 @@ search *
 | 서비스 VM의 80번 허용 규칙 | 기존 게이트웨이의 웹 요청 허용을 제거 | `azurerm_subnet.appgw.address_prefixes[0]`을 읽어 기존 규칙 유지 |
 | Grafana VM과 권한 | 첫 부팅 설정 차이로 VM과 역할 할당 2개 교체 | `custom_data`만 `ignore_changes`로 지정. 다른 VM 속성은 계속 비교 |
 
-`vm_size`, `vm_private_ip`는 현재 운영값을 기본값으로 사용하므로 이 두 필드는 기존 공유 입력에서 생략할 수 있다. 별도로 위의 `grafana_viewer_ip`는 명시해야 한다. `appgw_subnet_cidr` 입력은 제거했다. Terraform이 관리하는 서브넷의 대역을 VM 보안그룹에서 직접 참조하므로 같은 대역을 두 곳에 적을 필요가 없다. 다른 환경에서 `vm_private_ip`를 바꿀 때는 콘솔의 Application Gateway 백엔드 주소도 함께 맞춘다.
+`vm_size`, `vm_private_ip`는 현재 운영값을 기본값으로 사용하므로 이 두 필드는 기존 공유 입력에서 생략할 수 있다. 위의 `vm_ssh_extra_ip`와 `grafana_viewer_ip`는 각각 명시해야 한다. `appgw_subnet_cidr` 입력은 제거했다. Terraform이 관리하는 서브넷의 대역을 VM 보안그룹에서 직접 참조하므로 같은 대역을 두 곳에 적을 필요가 없다. 다른 환경에서 `vm_private_ip`를 바꿀 때는 콘솔의 Application Gateway 백엔드 주소도 함께 맞춘다.
 
 ### 게이트웨이 주변 네트워크 관리 기록 복구
 

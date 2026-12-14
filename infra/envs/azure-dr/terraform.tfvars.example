@@ -13,6 +13,8 @@ db_administrator_password = "대소문자-숫자-기호-포함"
 # aws_tunnel1_address = "AWS-1번-터널-공인-IP"
 # vpn_shared_key      = "AWS가-발급한-PSK"
 
+# 서비스 VM의 test-min(SSH 22)을 유지하려면 승인된 IPv4 한 개를 CIDR 없이 넣는다. 빈 문자열은 규칙을 제거한다.
+vm_ssh_extra_ip = ""
 # 웹 전용 추가 IP를 사용할 때만 빈 문자열을 공인 IPv4 한 개로 교체한다. /32는 모듈에서 붙인다.
 grafana_viewer_ip = ""
 # 콘솔에서 Application Gateway를 만들기 전에는 null로 둔다.
