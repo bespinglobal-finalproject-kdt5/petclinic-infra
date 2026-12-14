@@ -62,6 +62,22 @@ resource "azurerm_network_security_group" "this" { # NIC(ENI)에 붙일 방화�
       destination_address_prefix = "*"
     }
   }
+
+  # 임시 공개를 해제할 때 기존 웹 허용 목록과 SSH 규칙을 그대로 유지한다.
+  dynamic "security_rule" {
+    for_each = var.public_web_access ? [1] : []
+    content {
+      name                       = "grafana-temporary-public"
+      priority                   = 130
+      direction                  = "Inbound"
+      access                     = "Allow"
+      protocol                   = "Tcp"
+      source_port_range          = "*"
+      destination_port_range     = "3000"
+      source_address_prefix      = "0.0.0.0/0"
+      destination_address_prefix = "*"
+    }
+  }
 }
 
 resource "azurerm_network_interface" "this" { # VM의 가상 랜카드. 사설 IP는 여기가 받음

@@ -60,9 +60,16 @@ variable "grafana_dashboard_pg_json" {
   description = "Azure DR PostgreSQL 대시보드 JSON. custom_data 에 들어가 VM 이 교체될 수 있다."
 }
 
+variable "public_web_access" {
+  type        = bool
+  default     = false
+  nullable    = false
+  description = "별도 규칙으로 Grafana TCP 3000만 모든 IPv4 주소에 임시 허용한다."
+}
+
 variable "viewer_ip" {
   type        = string
-  description = "Grafana 웹 전용 추가 IPv4 주소. 빈 문자열이면 기존 노트북만 허용한다."
+  description = "Grafana 웹 전용 추가 IPv4 주소. 빈 문자열이면 추가 IP 규칙을 생략한다."
 }
 
 variable "appgw_resource_id" {
