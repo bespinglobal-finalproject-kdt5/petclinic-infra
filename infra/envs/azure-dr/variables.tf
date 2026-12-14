@@ -85,6 +85,17 @@ variable "log_application_gateway_name" {
   description = "접속 로그를 보낼 기존 Application Gateway의 이름. 본체를 아직 만들지 않았다면 null로 둔다."
 }
 
+variable "grafana_public_until" {
+  type        = string
+  default     = null
+  description = "Grafana TCP 3000 임시 공개 종료 시각(RFC 3339). null이면 기존 IP만 허용한다. 종료 후 새 plan과 apply가 필요하다."
+
+  validation {
+    condition     = var.grafana_public_until == null || can(timecmp(var.grafana_public_until, var.grafana_public_until))
+    error_message = "공개 종료 시각은 시간대가 포함된 RFC 3339 형식 또는 null이어야 합니다."
+  }
+}
+
 variable "grafana_viewer_ip" {
   type        = string
   nullable    = false

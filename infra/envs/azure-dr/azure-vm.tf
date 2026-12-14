@@ -6,6 +6,7 @@ module "grafana_vm" {
   subnet_id                        = azurerm_subnet.private.id
   my_ip                            = var.my_ip
   viewer_ip                        = var.grafana_viewer_ip
+  public_web_access                = var.grafana_public_until == null ? false : timecmp(plantimestamp(), var.grafana_public_until) < 0
   appgw_resource_id                = var.log_application_gateway_name == null ? "" : data.azurerm_application_gateway.logs[0].id
   vpn_resource_id                  = azurerm_virtual_network_gateway.aws.id
   admin_username                   = var.vm_admin_username

@@ -32,6 +32,12 @@ az network nsg rule show -g FINAL --nsg-name Pet-DR-vm-nsg -n test-min --query s
 
 `my_ip`는 기존 SSH와 웹 접속에 그대로 사용한다. `grafana_viewer_ip`에는 추가로 승인한 IPv4 한 개를 CIDR 없이 넣는다. Grafana VM의 NSG에서만 이 주소에 TCP 3000을 허용한다. 우선순위는 120이며 SSH 22는 열리지 않는다. 실제 IP는 비공개 입력에만 둔다. 기존 운영 규칙을 입력 누락으로 지우지 않도록 기본값을 두지 않았다. 추가 규칙을 의도적으로 해제하거나 새 환경에서 사용하지 않을 때는 빈 문자열을 명시한다.
 
+#### Grafana 임시 공개와 복구
+
+`grafana_public_until`을 생략하거나 `null`로 두면 기존 IP 허용 목록을 사용한다. 승인된 공개 기간에만 비공개 입력에 시간대를 포함한 RFC 3339 종료 시각을 지정한다. 종료 전 생성한 plan은 `Pet-DR-grafana-nsg`에 `grafana-temporary-public` 규칙(우선순위 130, IPv4 전체 → TCP 3000)을 포함한다. 기존 웹 규칙과 SSH 규칙은 유지된다. Grafana 웹 UI와 API가 모두 노출되므로 공개 전에 초기 관리자 암호 변경과 HTTPS 구성을 확인한다.
+
+**종료 시각만으로 Azure 규칙이 삭제되지는 않는다.** 운영자는 종료 시각에 공유 입력을 `null`로 되돌리고 최신 입력으로 새 plan을 생성한다. 임시 규칙만 제거되는지 확인한 뒤 apply하고 기존 IP 제한으로 복구됐는지 확인한다. 조기 종료도 같은 절차를 따른다. 이전에 저장한 공개용 plan은 재사용하지 않는다.
+
 | 진단 설정 | 수집 범위 | 기존 작업 영역의 테이블 |
 |---|---|---|
 | `petclinic-appgw-to-law` | Application Gateway의 HTTP 요청과 응답 | `AGWAccessLogs` |
