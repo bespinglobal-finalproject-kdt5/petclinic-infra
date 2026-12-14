@@ -18,6 +18,54 @@
 | 환경 태그 | DR 환경의 `environment` 값은 `azure_dr` |
 | 후속 | 컨테이너, Route 53 80/443 |
 
+### Grafana 웹 접속 및 게이트웨이 진단 설정
+
+`my_ip`는 기존 SSH와 웹 접속에 그대로 사용한다. `grafana_viewer_ip`에는 추가로 승인한 IPv4 한 개를 CIDR 없이 넣는다. Grafana VM의 NSG에서만 이 주소에 TCP 3000을 허용한다. 우선순위는 120이며 SSH 22는 열리지 않는다. 실제 IP는 비공개 입력에만 둔다. 기존 운영 규칙을 입력 누락으로 지우지 않도록 기본값을 두지 않았다. 추가 규칙을 의도적으로 해제하거나 새 환경에서 사용하지 않을 때는 빈 문자열을 명시한다.
+
+| 진단 설정 | 수집 범위 | 기존 작업 영역의 테이블 |
+|---|---|---|
+| `petclinic-appgw-to-law` | Application Gateway의 HTTP 요청과 응답 | `AGWAccessLogs` |
+| `petclinic-vpn-to-law` | 게이트웨이, 터널, IKE 협상 이벤트 | `AzureDiagnostics` |
+
+두 설정은 [gateway-diagnostics.tf](gateway-diagnostics.tf)에서 DB와 같은 작업 영역을 참조한다. 로그 수집량에 따라 비용이 늘 수 있다. 메트릭 복사, 게이트웨이 본체 변경, 새 Grafana 패널 생성은 포함하지 않는다.
+
+#### 기존 운영 환경에서 처음 연결할 때
+
+두 설정은 포털에서 이미 생성했다. 기존 NSG는 인라인 규칙을 사용하므로 별도 규칙 리소스로 가져오지 않는다. 기존 비공개 입력 파일에 `grafana_viewer_ip`를 추가한다. Azure CLI에서 아래 명령으로 현재 승인한 주소를 확인할 수 있다.
+
+```bash
+az network nsg rule show -g FINAL --nsg-name Pet-DR-grafana-nsg \
+  -n grafana-from-junseok --query sourceAddressPrefix -o tsv
+```
+
+해당 구독에서 기존 Azure Blob 백엔드와 비공개 `terraform.tfvars.json`을 준비하고 이 디렉터리에서 실행한다. `terraform state list`에 없는 진단 설정만 한 번씩 가져온다. import는 기존 리소스를 state에 등록한다. 첫 plan에서 같은 이름의 진단 설정을 새로 만들거나 운영 VM을 교체하려 하면 적용을 중단하고 구독, state 경로와 입력값을 확인한다.
+
+```bash
+terraform init -lockfile=readonly
+terraform state list
+appgw_id=$(az network application-gateway show -g FINAL -n Pet-DR-appgw --query id -o tsv)
+vpn_id=$(az network vnet-gateway show -g FINAL -n Pet-DR-vpngw --query id -o tsv)
+terraform import 'azurerm_monitor_diagnostic_setting.appgw[0]' "${appgw_id:?}|petclinic-appgw-to-law"
+terraform import azurerm_monitor_diagnostic_setting.vpn "${vpn_id:?}|petclinic-vpn-to-law"
+terraform plan
+```
+
+새 환경에서는 import를 생략한다. Application Gateway 본체를 콘솔에서 만들기 전에는 `log_application_gateway_name = null`로 두고 생성 후 이름을 입력한다. 관리 중인 이름을 null로 되돌리면 해당 진단 설정이 삭제된다. VPN 진단 설정은 Terraform이 관리하는 게이트웨이의 ID를 따른다. 두 진단 설정을 삭제하면 이후 로그 전송이 중단된다. 이미 쌓인 데이터는 작업 영역이 유지되는 동안 보존 정책을 따른다. 전체 환경을 삭제하면 작업 영역과 Grafana NSG도 삭제 대상이다.
+
+#### 전송 확인
+
+`law-petclinic-dr-pg`의 로그 화면 또는 Grafana의 Azure Monitor → Logs에서 조회한다. 전송 설정 직후에는 테이블 생성까지 시간이 걸릴 수 있다. 결과가 없다면 실제 요청이나 터널 이벤트 발생 여부와 진단 설정의 목적지를 함께 확인한다. 점검을 위해 운영 터널을 끊을 필요는 없다.
+
+```kusto
+search *
+| extend Category=tostring(column_ifexists("Category", ""))
+| where TimeGenerated >= ago(1h)
+| where ($table == "AGWAccessLogs" and _ResourceId endswith "/applicationGateways/Pet-DR-appgw")
+    or ($table == "AzureDiagnostics" and _ResourceId endswith "/virtualNetworkGateways/Pet-DR-vpngw"
+        and Category in ("GatewayDiagnosticLog", "TunnelDiagnosticLog", "IKEDiagnosticLog"))
+| summarize Events=count(), LatestUTC=max(TimeGenerated) by $table, Category
+```
+
 ### 현재 운영 구성을 코드에 반영한 이유
 
 포털과 Azure API는 지금 존재하는 자원 상태를 보여 주고, Terraform 코드는 다음 apply에서 맞추려는 설정이다. 콘솔에서 변경해도 Git이 자동으로 갱신되지는 않는다. 이번에는 운영 구성을 유지하라는 요청에 따라 실제 상태를 코드에 반영했다. 포털에 보이는 모든 설정이 항상 올바르다는 의미는 아니다.
@@ -31,7 +79,7 @@
 | 서비스 VM의 80번 허용 규칙 | 기존 게이트웨이의 웹 요청 허용을 제거 | `azurerm_subnet.appgw.address_prefixes[0]`을 읽어 기존 규칙 유지 |
 | Grafana VM과 권한 | 첫 부팅 설정 차이로 VM과 역할 할당 2개 교체 | `custom_data`만 `ignore_changes`로 지정. 다른 VM 속성은 계속 비교 |
 
-`vm_size`, `vm_private_ip`는 현재 운영값을 기본값으로 사용하므로 기존 공유 `terraform.tfvars.json`은 수정하지 않아도 된다. `appgw_subnet_cidr` 입력은 제거했다. Terraform이 관리하는 서브넷의 대역을 VM 보안그룹에서 직접 참조하므로 같은 대역을 두 곳에 적을 필요가 없다. 다른 환경에서 `vm_private_ip`를 바꿀 때는 콘솔의 Application Gateway 백엔드 주소도 함께 맞춘다.
+`vm_size`, `vm_private_ip`는 현재 운영값을 기본값으로 사용하므로 이 두 필드는 기존 공유 입력에서 생략할 수 있다. 별도로 위의 `grafana_viewer_ip`는 명시해야 한다. `appgw_subnet_cidr` 입력은 제거했다. Terraform이 관리하는 서브넷의 대역을 VM 보안그룹에서 직접 참조하므로 같은 대역을 두 곳에 적을 필요가 없다. 다른 환경에서 `vm_private_ip`를 바꿀 때는 콘솔의 Application Gateway 백엔드 주소도 함께 맞춘다.
 
 ### 게이트웨이 주변 네트워크 관리 기록 복구
 

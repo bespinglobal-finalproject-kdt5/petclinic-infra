@@ -65,3 +65,22 @@ variable "vpn_shared_key" {
   sensitive = true
   default   = null
 }
+
+variable "log_application_gateway_name" {
+  type        = string
+  default     = "Pet-DR-appgw"
+  description = "접속 로그를 보낼 기존 Application Gateway의 이름. 본체를 아직 만들지 않았다면 null로 둔다."
+}
+
+variable "grafana_viewer_ip" {
+  type        = string
+  nullable    = false
+  description = "Grafana 웹 화면만 허용할 추가 IPv4 주소. 추가 접속을 해제하려면 빈 문자열을 명시한다."
+
+  validation {
+    condition = var.grafana_viewer_ip == "" || (
+      can(cidrnetmask("${var.grafana_viewer_ip}/32")) && var.grafana_viewer_ip != var.my_ip
+    )
+    error_message = "my_ip와 다른 IPv4 주소 한 개를 CIDR 없이 입력하거나 빈 문자열로 해제하세요."
+  }
+}

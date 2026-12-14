@@ -5,6 +5,7 @@ module "grafana_vm" {
   zone                             = var.zone
   subnet_id                        = azurerm_subnet.private.id
   my_ip                            = var.my_ip
+  viewer_ip                        = var.grafana_viewer_ip
   admin_username                   = var.vm_admin_username
   ssh_public_key                   = var.vm_ssh_public_key
   resource_group_id                = data.azurerm_resource_group.this.id                   # Monitoring Reader 범위

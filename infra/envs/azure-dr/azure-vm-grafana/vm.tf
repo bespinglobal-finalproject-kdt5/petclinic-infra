@@ -46,6 +46,22 @@ resource "azurerm_network_security_group" "this" { # NIC(ENI)에 붙일 방화�
     source_address_prefix      = "${var.my_ip}/32"
     destination_address_prefix = "*"
   }
+
+  # SSH 규칙과 기존 팀원 접속은 그대로 두고 웹 화면만 한 주소에 추가로 허용한다.
+  dynamic "security_rule" {
+    for_each = var.viewer_ip == "" ? [] : [var.viewer_ip]
+    content {
+      name                       = "grafana-from-junseok"
+      priority                   = 120
+      direction                  = "Inbound"
+      access                     = "Allow"
+      protocol                   = "Tcp"
+      source_port_range          = "*"
+      destination_port_range     = "3000"
+      source_address_prefix      = "${security_rule.value}/32"
+      destination_address_prefix = "*"
+    }
+  }
 }
 
 resource "azurerm_network_interface" "this" { # VM의 가상 랜카드. 사설 IP는 여기가 받음
