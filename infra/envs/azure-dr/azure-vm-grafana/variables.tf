@@ -59,3 +59,18 @@ variable "grafana_dashboard_pg_json" {
   type        = string
   description = "Azure DR PostgreSQL 대시보드 JSON. custom_data 에 들어가 VM 이 교체될 수 있다."
 }
+
+variable "viewer_ip" {
+  type        = string
+  description = "Grafana 웹 전용 추가 IPv4 주소. 빈 문자열이면 기존 노트북만 허용한다."
+}
+
+variable "appgw_resource_id" {
+  type        = string
+  description = "접속 로그를 조회할 Application Gateway ID. 본체가 없을 때는 빈 문자열."
+}
+
+variable "vpn_resource_id" {
+  type        = string
+  description = "터널 및 협상 이벤트를 조회할 VPN Gateway ID."
+}
