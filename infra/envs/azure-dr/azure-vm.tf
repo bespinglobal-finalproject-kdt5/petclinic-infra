@@ -6,6 +6,8 @@ module "grafana_vm" {
   subnet_id                        = azurerm_subnet.private.id
   my_ip                            = var.my_ip
   viewer_ip                        = var.grafana_viewer_ip
+  appgw_resource_id                = var.log_application_gateway_name == null ? "" : data.azurerm_application_gateway.logs[0].id
+  vpn_resource_id                  = azurerm_virtual_network_gateway.aws.id
   admin_username                   = var.vm_admin_username
   ssh_public_key                   = var.vm_ssh_public_key
   resource_group_id                = data.azurerm_resource_group.this.id                   # Monitoring Reader 범위

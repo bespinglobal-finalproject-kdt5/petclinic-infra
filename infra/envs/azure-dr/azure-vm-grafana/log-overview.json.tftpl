@@ -1,0 +1,431 @@
+{
+  "uid": "petclinic-azure-logs",
+  "title": "Azure DR - Log Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "timezone": "browser",
+  "refresh": "5m",
+  "tags": [
+    "azure",
+    "petclinic",
+    "logs"
+  ],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "PostgreSQL 상세",
+      "url": "/d/petclinic-azure-pg/azure-dr-postgresql",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Application Gateway 요청",
+      "type": "stat",
+      "description": "HTTP 요청 건수입니다. 요청이 없거나 첫 로그가 도착하기 전에는 0입니다.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-pg"
+          },
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "search *\n| where $__timeFilter(TimeGenerated)\n| where $table == \"AGWAccessLogs\" and _ResourceId =~ \"${appgw_resource_id}\"\n| summarize Events=count()",
+            "resultFormat": "table",
+            "resources": [
+              "${workspace_resource_id}"
+            ],
+            "dashboardTime": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "VPN Gateway 이벤트",
+      "type": "stat",
+      "description": "터널·게이트웨이·IKE 이벤트 수입니다. 0건만으로 터널 상태를 판단할 수 없습니다.",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-pg"
+          },
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "search *\n| where $__timeFilter(TimeGenerated)\n| where $table == \"AzureDiagnostics\" and _ResourceId =~ \"${vpn_resource_id}\"\n| extend Cat=tostring(column_ifexists(\"Category\",\"\"))\n| where Cat in (\"GatewayDiagnosticLog\",\"TunnelDiagnosticLog\",\"IKEDiagnosticLog\")\n| summarize Events=count()",
+            "resultFormat": "table",
+            "resources": [
+              "${workspace_resource_id}"
+            ],
+            "dashboardTime": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "PostgreSQL 로그",
+      "type": "stat",
+      "description": "서버 로그 전체 건수입니다.",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-pg"
+          },
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "PGSQLServerLogs\n| where $__timeFilter(TimeGenerated)\n| summarize Events=count()",
+            "resultFormat": "table",
+            "resources": [
+              "${workspace_resource_id}"
+            ],
+            "dashboardTime": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Blob 작업",
+      "type": "stat",
+      "description": "스토리지 작업 건수입니다.",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-pg"
+          },
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "StorageBlobLogs\n| where $__timeFilter(TimeGenerated)\n| summarize Events=count()",
+            "resultFormat": "table",
+            "resources": [
+              "${workspace_resource_id}"
+            ],
+            "dashboardTime": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Application Gateway · 최근 요청",
+      "type": "table",
+      "description": "클라이언트 IP와 요청 주소는 노출하지 않습니다.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-pg"
+          },
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "search *\n| where $__timeFilter(TimeGenerated)\n| where $table == \"AGWAccessLogs\" and _ResourceId =~ \"${appgw_resource_id}\"\n| project TimeGenerated, HTTP=toint(column_ifexists(\"HttpStatus\", 0)), Method=tostring(column_ifexists(\"HttpMethod\",\"\")), Backend=tostring(column_ifexists(\"ServerStatus\",\"\"))\n| top 50 by TimeGenerated desc",
+            "resultFormat": "table",
+            "resources": [
+              "${workspace_resource_id}"
+            ],
+            "dashboardTime": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "VPN Gateway · 최근 이벤트",
+      "type": "table",
+      "description": "관련 이벤트가 발생한 시각과 종류를 확인합니다.",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-pg"
+          },
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "search *\n| where $__timeFilter(TimeGenerated)\n| where $table == \"AzureDiagnostics\" and _ResourceId =~ \"${vpn_resource_id}\"\n| extend Cat=tostring(column_ifexists(\"Category\",\"\"))\n| where Cat in (\"GatewayDiagnosticLog\",\"TunnelDiagnosticLog\",\"IKEDiagnosticLog\")\n| project TimeGenerated, Category=Cat, Operation=tostring(column_ifexists(\"OperationName\",\"\"))\n| top 50 by TimeGenerated desc",
+            "resultFormat": "table",
+            "resources": [
+              "${workspace_resource_id}"
+            ],
+            "dashboardTime": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "PostgreSQL · 등급별 로그",
+      "type": "table",
+      "description": "오류 상세는 상단 PostgreSQL 상세 링크에서 확인합니다.",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-pg"
+          },
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "PGSQLServerLogs\n| where $__timeFilter(TimeGenerated)\n| summarize Events=count(), Latest=max(TimeGenerated) by ErrorLevel\n| order by Events desc",
+            "resultFormat": "table",
+            "resources": [
+              "${workspace_resource_id}"
+            ],
+            "dashboardTime": true
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Blob · 작업별 로그",
+      "type": "table",
+      "description": "작업별 응답 코드와 마지막 기록 시각입니다.",
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "azure-monitor-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "azure-monitor-pg"
+          },
+          "refId": "A",
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "StorageBlobLogs\n| where $__timeFilter(TimeGenerated)\n| summarize Events=count(), Latest=max(TimeGenerated) by OperationName, StatusCode\n| order by Events desc\n| take 50",
+            "resultFormat": "table",
+            "resources": [
+              "${workspace_resource_id}"
+            ],
+            "dashboardTime": true
+          }
+        }
+      ]
+    }
+  ]
+}

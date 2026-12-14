@@ -27,7 +27,7 @@
 | `petclinic-appgw-to-law` | Application Gateway의 HTTP 요청과 응답 | `AGWAccessLogs` |
 | `petclinic-vpn-to-law` | 게이트웨이, 터널, IKE 협상 이벤트 | `AzureDiagnostics` |
 
-두 설정은 [gateway-diagnostics.tf](gateway-diagnostics.tf)에서 DB와 같은 작업 영역을 참조한다. 로그 수집량에 따라 비용이 늘 수 있다. 메트릭 복사, 게이트웨이 본체 변경, 새 Grafana 패널 생성은 포함하지 않는다.
+두 설정은 [gateway-diagnostics.tf](gateway-diagnostics.tf)에서 DB와 같은 작업 영역을 참조한다. 로그 수집량에 따라 비용이 늘 수 있다. 게이트웨이 본체와 메트릭 설정은 유지한다.
 
 #### 기존 운영 환경에서 처음 연결할 때
 
@@ -51,6 +51,12 @@ terraform plan
 ```
 
 새 환경에서는 import를 생략한다. Application Gateway 본체를 콘솔에서 만들기 전에는 `log_application_gateway_name = null`로 두고 생성 후 이름을 입력한다. 관리 중인 이름을 null로 되돌리면 해당 진단 설정이 삭제된다. VPN 진단 설정은 Terraform이 관리하는 게이트웨이의 ID를 따른다. 두 진단 설정을 삭제하면 이후 로그 전송이 중단된다. 이미 쌓인 데이터는 작업 영역이 유지되는 동안 보존 정책을 따른다. 전체 환경을 삭제하면 작업 영역과 Grafana NSG도 삭제 대상이다.
+
+#### Grafana 확인
+
+`Dashboards → Azure DR → Azure DR - Log Overview`에서 네 종류의 로그 건수와 최근 기록을 확인한다. 게이트웨이 이벤트는 첫 로그가 도착하기 전에도 조회할 수 있도록 작업 영역의 시간 범위와 리소스 ID로 필터링한다. 조회 주기는 5분이며 게이트웨이 패널의 0건은 선택 기간에 일치하는 기록이 없다는 뜻이다. 별도 쿼리 오류가 없는지 확인한다. PostgreSQL의 상세 화면은 기존대로 유지한다.
+
+새 VM은 cloud-init이 두 JSON을 배치한다. 기존 VM은 `custom_data` 변경을 무시하므로 VM 교체 없이 [로그 화면 템플릿](azure-vm-grafana/log-overview.json.tftpl)의 작업 영역·두 게이트웨이 ID를 치환한 JSON을 `/opt/observability/dashboards/log-overview.json`에 배치한다. Grafana의 파일 공급자가 30초마다 반영한다. 데이터 소스 YAML에서 `apiVersion`과 `datasources`는 각각 한 번만 정의한다. 추가 소스가 있으면 같은 목록에 넣는다.
 
 #### 전송 확인
 

@@ -64,3 +64,13 @@ variable "viewer_ip" {
   type        = string
   description = "Grafana 웹 전용 추가 IPv4 주소. 빈 문자열이면 기존 노트북만 허용한다."
 }
+
+variable "appgw_resource_id" {
+  type        = string
+  description = "접속 로그를 조회할 Application Gateway ID. 본체가 없을 때는 빈 문자열."
+}
+
+variable "vpn_resource_id" {
+  type        = string
+  description = "터널 및 협상 이벤트를 조회할 VPN Gateway ID."
+}
