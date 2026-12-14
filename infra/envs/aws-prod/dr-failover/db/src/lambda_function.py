@@ -31,7 +31,8 @@ def token():
         "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
         "client_assertion": assertion}).encode()
     url = "https://login.microsoftonline.com/" + os.environ["AZURE_TENANT_ID"] + "/oauth2/v2.0/token"
-    with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=15) as response:
+    # [변경]: Azure 토큰 발급 응답 지연을 허용하도록 요청 대기 시간을 15초에서 35초로 늘린다.
+    with urllib.request.urlopen(urllib.request.Request(url, data=data), timeout=35) as response:
         return json.load(response)["access_token"]
 
 
@@ -150,13 +151,23 @@ def remote_job(config):
     view = remote.get("properties", {}).get("instanceView", {})
     if (view.get("executionState") in ("Failed", "Canceled", "TimedOut") or
             (view.get("executionState") == "Succeeded" and view.get("exitCode") != 0)):
-        # [변경] : 원격 출력 마지막 JSON에서 자체 검증 보고서만 가져오고 오류 원문은 버린다.
+        # [변경]: VM이 마스킹한 앱 오류 요약을 콘솔·실행 실패 원인에 전달한다. 원격 원문은 출력하지 않는다.
+        app_failure = None
         try:
             failed = json.loads(view.get("output", "").strip().splitlines()[-1])
             if failed.get("incident") == config["incident"] and failed.get("mode") == config["mode"]:
                 log_verification(failed)
+                if (config['mode'] == 'start_app' and failed.get('status') == 'failed'
+                        and isinstance(failed.get('error'), dict)):
+                    app_failure = {key: failed[key] for key in (
+                        'incident', 'mode', 'error', 'cleanup_error', 'diagnostic_file',
+                        'diagnostic_save_failed') if key in failed}
         except (ValueError, IndexError, AttributeError):
             pass
+        if app_failure is not None:
+            detail = json.dumps(app_failure, ensure_ascii=True)
+            print(json.dumps({'event': 'db_dr_app_failure', **app_failure}, ensure_ascii=True))
+            raise RuntimeError('앱 기동 실패: ' + detail)
         raise RuntimeError("원격 작업 실패. VM 실행 기록을 조사하세요")
     if view.get("executionState") != "Succeeded":
         return None

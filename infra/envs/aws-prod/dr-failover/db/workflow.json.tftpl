@@ -79,7 +79,8 @@
     },
     "Wait": {
       "Type": "Wait",
-      "Seconds": 15,
+      "Comment": "[변경]: DB 전환·앱 기동을 포함한 원격 작업 결과를 30초 간격으로 재조회한다.",
+      "Seconds": 30,
       "Next": "RestoreRequest"
     },
     "RestoreRequest": {
