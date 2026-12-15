@@ -1,161 +1,318 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net">
-  <diagram id="prod-dr" name="서비스와 DR">
-    <mxGraphModel dx="2800" dy="1600" grid="1" page="1" pageWidth="1620" pageHeight="980" pageScale="1">
+  <diagram id="prod-dr" name="PetClinic · 서비스와 재해복구">
+    <mxGraphModel dx="2800" dy="1600" grid="1" page="1" pageWidth="2400" pageHeight="1400" pageScale="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="bg" parent="1" vertex="1" value="" style="rounded=1;arcSize=6;strokeWidth=2;fillColor=#FFFFFF;strokeColor=none;">
-          <mxGeometry as="geometry" x="0" y="0" width="1620" height="980" />
+        <mxCell id="bg" parent="1" vertex="1" style="fillColor=#F5F5F5;strokeColor=none;" value="">
+          <mxGeometry x="0" y="0" width="2400" height="1400" as="geometry" />
         </mxCell>
-        <mxCell id="title" parent="1" vertex="1" value="PetClinic  |  AWS 운영 서비스와 Azure DR" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#21364D;fontSize=39;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="50" y="25" width="1520" height="60" />
+        <mxCell id="title" parent="1" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=48;fontStyle=1;fontColor=#132E47;" value="PetClinic   /   AWS 운영과 Azure 재해복구">
+          <mxGeometry x="55" y="18" width="1750" height="78" as="geometry" />
         </mxCell>
-        <mxCell id="intro" parent="1" vertex="1" value="Terraform main 구성  ·  2026.12.09     /     실선은 설정된 경로, 점선은 WAS 전환에 필요한 Proxy 경로" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#21364D;fontSize=21;fontStyle=0;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="51" y="88" width="1500" height="37" />
+        <mxCell id="date" parent="1" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=right;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=26;fontStyle=0;fontColor=#405B70;" value="main     ·     2026.12.15     ·     #188">
+          <mxGeometry x="1730" y="33" width="608" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="line1" parent="1" vertex="1" value="" style="rounded=1;arcSize=6;strokeWidth=2;fillColor=#294766;strokeColor=none;">
-          <mxGeometry as="geometry" x="50" y="144" width="1520" height="3" />
+        <mxCell id="url" parent="1" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=25;fontStyle=0;fontColor=#405B70;" value="mission-critical.site     /     Route 53은 접속 주소를 안내합니다. 브라우저는 해당 주소로 직접 요청합니다.">
+          <mxGeometry x="56" y="97" width="2260" height="39" as="geometry" />
         </mxCell>
-        <mxCell id="edge-head" parent="1" vertex="1" value="웹 진입점" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#6344A8;fontSize=23;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="50" y="162" width="680" height="36" />
+        <mxCell id="aws" parent="1" vertex="1" style="rounded=1;arcSize=7;fillColor=none;strokeColor=#BCB3DC;strokeWidth=2;container=1;dropTarget=1;collapsible=0;" value="">
+          <mxGeometry x="54" y="159" width="2292" height="490" as="geometry" />
         </mxCell>
-        <mxCell id="svc-head" parent="1" vertex="1" value="AWS 서울  ·  서비스 VPC  10.10.0.0/22" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#17614D;fontSize=23;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="734" y="162" width="780" height="36" />
+        <mxCell id="aws-tag" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=36;fontStyle=1;fontColor=#5934B8;" value="01    평상시  ·  AWS 서울">
+          <mxGeometry x="31" y="22" width="670" height="58" as="geometry" />
         </mxCell>
-        <mxCell id="browser" parent="1" vertex="1" value="" style="shape=mxgraph.aws4.client;strokeColor=none;fillColor=#415B75;sketch=0;aspect=fixed;">
-          <mxGeometry as="geometry" x="91" y="376" width="78" height="78" />
+        <mxCell id="edge-note" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=28;fontStyle=0;fontColor=#405B70;" value="화면은 S3에서 읽고, 진료 API는&#10;내부 ALB로 보냅니다.">
+          <mxGeometry x="31" y="88" width="645" height="84" as="geometry" />
         </mxCell>
-        <mxCell id="browsername" parent="1" vertex="1" value="브라우저" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#21364D;fontSize=21;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="14" y="333" width="232" height="36" />
+        <mxCell id="s3" parent="aws" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;fillColor=#719817;strokeColor=#ffffff;" value="">
+          <mxGeometry x="1032.0" y="48.0" width="78" height="78" as="geometry" />
         </mxCell>
-        <mxCell id="cf" parent="1" vertex="1" value="" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudfront;strokeColor=#ffffff;fillColor=#7750A8;sketch=0;aspect=fixed;">
-          <mxGeometry as="geometry" x="336" y="376" width="78" height="78" />
+        <mxCell id="s3-name" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="비공개 S3">
+          <mxGeometry x="923.5" y="135" width="295" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="cfname" parent="1" vertex="1" value="CloudFront · WAF" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#21364D;fontSize=21;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="259" y="457" width="232" height="36" />
+        <mxCell id="s3-sub" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="Angular · JS · CSS">
+          <mxGeometry x="923.5" y="176" width="295" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="s3" parent="1" vertex="1" value="" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3;strokeColor=#ffffff;fillColor=#6A8D25;sketch=0;aspect=fixed;">
-          <mxGeometry as="geometry" x="636" y="258" width="78" height="78" />
+        <mxCell id="oac" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=1;fontColor=#5934B8;" value="웹 파일  ·  OAC">
+          <mxGeometry x="775" y="33" width="260" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="s3name" parent="1" vertex="1" value="정적 웹 S3" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#21364D;fontSize=21;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="559" y="215" width="232" height="36" />
+        <mxCell id="admin" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=26;fontStyle=1;fontColor=#132E47;" value="관리 VPC   10.20.0.0/24     ·     빌드 / 관리 / Grafana EC2">
+          <mxGeometry x="1293" y="49" width="943" height="47" as="geometry" />
         </mxCell>
-        <mxCell id="alb" parent="1" vertex="1" value="" style="shape=mxgraph.aws4.application_load_balancer;strokeColor=none;fillColor=#7750A8;sketch=0;aspect=fixed;">
-          <mxGeometry as="geometry" x="636" y="436" width="78" height="78" />
+        <mxCell id="peer" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=24;fontStyle=0;fontColor=#405B70;" value="관리 EC2에서 피어링을 통해 사설 EKS API와 RDS에 접속">
+          <mxGeometry x="1293" y="100" width="924" height="49" as="geometry" />
         </mxCell>
-        <mxCell id="albname" parent="1" vertex="1" value="내부 ALB" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#21364D;fontSize=21;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="559" y="393" width="232" height="36" />
+        <mxCell id="svc" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=25;fontStyle=1;fontColor=#5934B8;" value="서비스 VPC   10.10.0.0/22     ·     앱과 DB를 두 AZ에 배치">
+          <mxGeometry x="1293" y="164" width="850" height="43" as="geometry" />
         </mxCell>
-        <mxCell id="eks" parent="1" vertex="1" value="" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.eks;strokeColor=#ffffff;fillColor=#CF6214;sketch=0;aspect=fixed;">
-          <mxGeometry as="geometry" x="909" y="436" width="78" height="78" />
+        <mxCell id="user" parent="aws" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.client;strokeColor=none;fillColor=#132E47;" value="">
+          <mxGeometry x="100.0" y="279.0" width="78" height="78" as="geometry" />
         </mxCell>
-        <mxCell id="eksname" parent="1" vertex="1" value="EKS · Spring WAS" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#21364D;fontSize=21;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="832" y="393" width="232" height="36" />
+        <mxCell id="user-name" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="브라우저">
+          <mxGeometry x="-26.0" y="366" width="330" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="db" parent="1" vertex="1" value="" style="shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.rds;strokeColor=#ffffff;fillColor=#A02B9A;sketch=0;aspect=fixed;">
-          <mxGeometry as="geometry" x="1411" y="436" width="78" height="78" />
+        <mxCell id="user-sub" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="사용자">
+          <mxGeometry x="-26.0" y="407" width="330" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="dbname" parent="1" vertex="1" value="RDS PostgreSQL" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#21364D;fontSize=21;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="1334" y="393" width="232" height="36" />
+        <mxCell id="dns" parent="aws" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.route_53;fillColor=#8C4FFF;strokeColor=#ffffff;" value="">
+          <mxGeometry x="373.0" y="279.0" width="78" height="78" as="geometry" />
         </mxCell>
-        <mxCell id="proxy" parent="1" vertex="1" value="" style="shape=mxgraph.aws4.rds_proxy;fillColor=#A02B9A;strokeColor=none;sketch=0;aspect=fixed;">
-          <mxGeometry as="geometry" x="1160" y="561" width="74" height="74" />
+        <mxCell id="dns-name" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="Route 53">
+          <mxGeometry x="247.0" y="366" width="330" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="proxyname" parent="1" vertex="1" value="RDS Proxy · 전환 경로" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#21364D;fontSize=19;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="1060" y="638" width="275" height="35" />
+        <mxCell id="dns-sub" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="A · AAAA 별칭">
+          <mxGeometry x="247.0" y="407" width="330" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="e1" parent="1" source="browser" target="cf" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#415B75;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="cf" parent="aws" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudfront;fillColor=#8C4FFF;strokeColor=#ffffff;" value="">
+          <mxGeometry x="703.0" y="279.0" width="78" height="78" as="geometry" />
         </mxCell>
-        <mxCell id="e2" parent="1" source="cf" target="s3" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#415B75;endArrow=block;endFill=1;exitX=0.5;exitY=0;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
-          <mxGeometry as="geometry" relative="1">
-            <Array as="points">
-              <mxPoint x="375" y="297" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="cf-name" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="CloudFront">
+          <mxGeometry x="577.0" y="366" width="330" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="e3" parent="1" source="cf" target="alb" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#415B75;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
-          <mxGeometry as="geometry" relative="1">
-            <Array as="points">
-              <mxPoint x="530" y="415" />
-              <mxPoint x="530" y="475" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="cf-sub" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="WAF · Count">
+          <mxGeometry x="577.0" y="407" width="330" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="e4" parent="1" source="alb" target="eks" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#415B75;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="alb" parent="aws" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.application_load_balancer;strokeColor=none;fillColor=#8C4FFF;" value="">
+          <mxGeometry x="1032.0" y="279.0" width="78" height="78" as="geometry" />
         </mxCell>
-        <mxCell id="e5" parent="1" source="eks" target="db" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#415B75;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="alb-name" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="내부 ALB">
+          <mxGeometry x="906.0" y="366" width="330" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="e6" parent="1" source="eks" target="proxy" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#986B26;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;dashPattern=7 5;">
-          <mxGeometry as="geometry" relative="1">
-            <Array as="points">
-              <mxPoint x="948" y="598" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="alb-sub" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="HTTPS · 443">
+          <mxGeometry x="906.0" y="407" width="330" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="e7" parent="1" source="proxy" target="db" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#986B26;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0.5;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;dashPattern=7 5;">
-          <mxGeometry as="geometry" relative="1">
-            <Array as="points">
-              <mxPoint x="1450" y="598" />
-            </Array>
-          </mxGeometry>
+        <mxCell id="eks" parent="aws" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.eks;fillColor=#ED7100;strokeColor=#ffffff;" value="">
+          <mxGeometry x="1357.0" y="279.0" width="78" height="78" as="geometry" />
         </mxCell>
-        <mxCell id="website" parent="1" vertex="1" value="Route 53 · mission-critical.site" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#21364D;fontSize=17;fontStyle=0;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="54" y="476" width="360" height="40" />
+        <mxCell id="eks-name" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="EKS · WAS">
+          <mxGeometry x="1231.0" y="366" width="330" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="static" parent="1" vertex="1" value="화면 · 파일  /  OAC" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#21364D;fontSize=17;fontStyle=0;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="406" y="254" width="200" height="34" />
+        <mxCell id="eks-sub" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="was-blue · 9966">
+          <mxGeometry x="1231.0" y="407" width="330" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="https" parent="1" vertex="1" value="API  /  HTTPS VPC Origin" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#21364D;fontSize=16;fontStyle=0;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="436" y="506" width="232" height="32" />
+        <mxCell id="proxy" parent="aws" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.rds_proxy;strokeColor=none;fillColor=#A129C7;" value="">
+          <mxGeometry x="1677.0" y="279.0" width="78" height="78" as="geometry" />
         </mxCell>
-        <mxCell id="dbhost" parent="1" vertex="1" value="SSM db/host → RDS 주소" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#21364D;fontSize=17;fontStyle=0;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="1030" y="430" width="328" height="31" />
+        <mxCell id="proxy-name" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="RDS Proxy">
+          <mxGeometry x="1551.0" y="366" width="330" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="token" parent="1" vertex="1" value="IAM 토큰 · TLS" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#856022;fontSize=16;fontStyle=0;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="958" y="556" width="190" height="32" />
+        <mxCell id="proxy-sub" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="">
+          <mxGeometry x="1551.0" y="407" width="330" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="secret" parent="1" vertex="1" value="Secret으로 인증" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontColor=#856022;fontSize=16;fontStyle=0;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="1254" y="556" width="180" height="32" />
+        <mxCell id="rds" parent="aws" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.rds;fillColor=#B92BCD;strokeColor=#ffffff;" value="">
+          <mxGeometry x="2042.0" y="279.0" width="78" height="78" as="geometry" />
         </mxCell>
-        <mxCell id="mgm" parent="1" vertex="1" value="관리 VPC  ·  10.20.0.0/24" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#17614D;fontSize=22;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="50" y="555" width="750" height="36" />
+        <mxCell id="rds-name" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="RDS PostgreSQL">
+          <mxGeometry x="1916.0" y="193" width="330" height="41" as="geometry" />
         </mxCell>
-        <mxCell id="mgmdetail" parent="1" vertex="1" value="빌드·관리·Grafana EC2  /  관리 EC2는 피어링으로 EKS API와 RDS에 접근" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#21364D;fontSize=18;fontStyle=0;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="50" y="598" width="710" height="55" />
+        <mxCell id="rds-sub" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="16 · Multi-AZ">
+          <mxGeometry x="1916.0" y="234" width="330" height="36" as="geometry" />
         </mxCell>
-        <mxCell id="line2" parent="1" vertex="1" value="" style="rounded=1;arcSize=6;strokeWidth=2;fillColor=#B5C6D2;strokeColor=none;">
-          <mxGeometry as="geometry" x="50" y="691" width="1520" height="2" />
+        <mxCell id="web" source="user" target="dns" parent="aws" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#5934B8;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="drhead" parent="1" vertex="1" value="Azure Korea Central → AWS 서울  |  DB 복제에 사용하는 사설 네트워크 경로" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#21364D;fontSize=24;fontStyle=1;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="50" y="707" width="1480" height="45" />
+        <mxCell id="web-cap" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=22;fontStyle=1;fontColor=#5934B8;" value="DNS">
+          <mxGeometry x="177.5" y="261" width="196" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="azdb" parent="1" vertex="1" value="&lt;b&gt;Azure PostgreSQL&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:16px&quot;&gt;DR DB 서브넷&lt;/font&gt;" style="rounded=1;arcSize=7;fillColor=#ffffff;strokeWidth=2;strokeColor=#3389AF;fontColor=#21364D;align=center;verticalAlign=middle;html=1;fontSize=20;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="54" y="785" width="318" height="75" />
+        <mxCell id="site" source="dns" target="cf" parent="aws" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#5934B8;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="azgw" parent="1" vertex="1" value="&lt;b&gt;Azure VPN Gateway&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:16px&quot;&gt;서울 서비스망으로 라우팅&lt;/font&gt;" style="rounded=1;arcSize=7;fillColor=#ffffff;strokeWidth=2;strokeColor=#3389AF;fontColor=#21364D;align=center;verticalAlign=middle;html=1;fontSize=20;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="466" y="785" width="270" height="75" />
+        <mxCell id="site-cap" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=22;fontStyle=1;fontColor=#5934B8;" value="별칭">
+          <mxGeometry x="479.0" y="261" width="196" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="awsgw" parent="1" vertex="1" value="&lt;b&gt;AWS VPN Gateway&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:16px&quot;&gt;IPsec · IKEv2&lt;/font&gt;" style="rounded=1;arcSize=7;fillColor=#ffffff;strokeWidth=2;strokeColor=#527F72;fontColor=#21364D;align=center;verticalAlign=middle;html=1;fontSize=20;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="870" y="785" width="276" height="75" />
+        <mxCell id="api" source="cf" target="alb" parent="aws" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#5934B8;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="writer" parent="1" vertex="1" value="&lt;b&gt;서울 RDS writer&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:16px&quot;&gt;사설 주소 · TCP 5432&lt;/font&gt;" style="rounded=1;arcSize=7;fillColor=#ffffff;strokeWidth=2;strokeColor=#527F72;fontColor=#21364D;align=center;verticalAlign=middle;html=1;fontSize=20;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="1250" y="785" width="314" height="75" />
+        <mxCell id="api-cap" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=22;fontStyle=1;fontColor=#5934B8;" value="API">
+          <mxGeometry x="808.5" y="261" width="196" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="d1" parent="1" source="azdb" target="azgw" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#277A93;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="app" source="alb" target="eks" parent="aws" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#5934B8;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="d2" parent="1" source="azgw" target="awsgw" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#277A93;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="app-cap" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=22;fontStyle=1;fontColor=#5934B8;" value="HTTPRoute">
+          <mxGeometry x="1135.5" y="261" width="196" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="d3" parent="1" source="awsgw" target="writer" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;jettySize=0;orthogonalLoop=1;strokeWidth=3;strokeColor=#277A93;endArrow=block;endFill=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;">
-          <mxGeometry as="geometry" relative="1" />
+        <mxCell id="token" source="eks" target="proxy" parent="aws" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#5934B8;">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="states" parent="1" vertex="1" value="Terraform state    AWS 운영 · 서울 S3      /      Azure DR · Azure Blob     —     DR 검증은 Azure에서 최근 진료 기록 조회까지 수행" style="text;html=0;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontColor=#21364D;fontSize=19;fontStyle=0;fontFamily=Noto Sans CJK KR;">
-          <mxGeometry as="geometry" x="50" y="890" width="1530" height="48" />
+        <mxCell id="token-cap" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=22;fontStyle=1;fontColor=#5934B8;" value="IAM + TLS">
+          <mxGeometry x="1458.0" y="261" width="196" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="sql" source="proxy" target="rds" parent="aws" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#5934B8;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sql-cap" parent="aws" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=22;fontStyle=1;fontColor=#5934B8;" value="SQL">
+          <mxGeometry x="1800.5" y="261" width="196" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="spa" source="cf" target="s3" parent="aws" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=0.5;exitY=0;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#5934B8;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="azure" parent="1" vertex="1" style="rounded=1;arcSize=7;fillColor=none;strokeColor=#94BBD6;strokeWidth=2;container=1;dropTarget=1;collapsible=0;" value="">
+          <mxGeometry x="54" y="704" width="2292" height="305" as="geometry" />
+        </mxCell>
+        <mxCell id="aztag" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=35;fontStyle=1;fontColor=#0066AC;" value="02    전환 승인 후  ·  Azure Korea Central">
+          <mxGeometry x="31" y="12" width="1300" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="azvnet" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=26;fontStyle=1;fontColor=#0066AC;" value="Services-VNet   10.30.0.0/24">
+          <mxGeometry x="1286" y="22" width="595" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="drclient" parent="azure" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.client;strokeColor=none;fillColor=#132E47;" value="">
+          <mxGeometry x="100.0" y="97.0" width="78" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="drclient-name" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="브라우저">
+          <mxGeometry x="-16.0" y="184" width="310" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="drclient-sub" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="같은 도메인">
+          <mxGeometry x="-16.0" y="225" width="310" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="drdns" parent="azure" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.route_53;fillColor=#8C4FFF;strokeColor=#ffffff;" value="">
+          <mxGeometry x="373.0" y="97.0" width="78" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="drdns-name" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="Route 53">
+          <mxGeometry x="257.0" y="184" width="310" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="drdns-sub" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="Azure A · TTL 60초">
+          <mxGeometry x="257.0" y="225" width="310" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="gw" parent="azure" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=image;image=img/lib/azure2/networking/Application_Gateways.svg;" value="">
+          <mxGeometry x="942.0" y="97.0" width="78" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-name" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="Application Gateway">
+          <mxGeometry x="776.0" y="184" width="410" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-sub" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="HTTPS · 443">
+          <mxGeometry x="776.0" y="225" width="410" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="vm" parent="azure" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=image;image=img/lib/azure2/compute/Virtual_Machine.svg;" value="">
+          <mxGeometry x="1482.0" y="97.0" width="78" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="vm-name" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="서비스 VM · WEB / WAS">
+          <mxGeometry x="1316.0" y="184" width="410" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="vm-sub" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="Pet-DR-vm · 10.30.0.4">
+          <mxGeometry x="1316.0" y="225" width="410" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="pg" parent="azure" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=image;image=img/lib/azure2/databases/Azure_Database_PostgreSQL_Server.svg;" value="">
+          <mxGeometry x="2042.0" y="97.0" width="78" height="78" as="geometry" />
+        </mxCell>
+        <mxCell id="pg-name" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="Azure PostgreSQL">
+          <mxGeometry x="1876.0" y="184" width="410" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="pg-sub" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="Flexible Server · 16">
+          <mxGeometry x="1876.0" y="225" width="410" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="azquery" source="drclient" target="drdns" parent="azure" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#0066AC;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="azquery-cap" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=1;fontColor=#0066AC;" value="DNS">
+          <mxGeometry x="177.5" y="79" width="196" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="switch" source="drdns" target="gw" parent="azure" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#0066AC;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="switch-cap" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=1;fontColor=#0066AC;" value="공인 IP">
+          <mxGeometry x="598.5" y="79" width="196" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="webvm" source="gw" target="vm" parent="azure" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#0066AC;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="webvm-cap" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=1;fontColor=#0066AC;" value="HTTP · 80">
+          <mxGeometry x="1153.0" y="79" width="196" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="azdb" source="vm" target="pg" parent="azure" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#0066AC;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="azdb-cap" parent="azure" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=1;fontColor=#0066AC;" value="SQL">
+          <mxGeometry x="1703.0" y="79" width="196" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="replica" source="rds" target="pg" parent="1" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#006F70;dashed=1;dashPattern=4 3;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="rep-a" parent="1" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=right;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=27;fontStyle=1;fontColor=#006F70;" value="논리 복제  ·  AWS → Azure">
+          <mxGeometry x="1540" y="568" width="565" height="43" as="geometry" />
+        </mxCell>
+        <mxCell id="rep-b" parent="1" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=right;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="Site-to-Site VPN  /  전환 시 구독 중단">
+          <mxGeometry x="1560" y="610" width="545" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="control" parent="1" vertex="1" style="rounded=1;arcSize=7;fillColor=none;strokeColor=#B7C9D6;strokeWidth=2;container=1;dropTarget=1;collapsible=0;" value="">
+          <mxGeometry x="54" y="1055" width="1190" height="293" as="geometry" />
+        </mxCell>
+        <mxCell id="ops" parent="1" vertex="1" style="rounded=1;arcSize=7;fillColor=none;strokeColor=#B7C9D6;strokeWidth=2;container=1;dropTarget=1;collapsible=0;" value="">
+          <mxGeometry x="1278" y="1055" width="1068" height="293" as="geometry" />
+        </mxCell>
+        <mxCell id="controlname" parent="control" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=31;fontStyle=1;fontColor=#132E47;" value="03    DR 실행  ·  미국 동부 버지니아 북부">
+          <mxGeometry x="29" y="17" width="1111" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="start" parent="control" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;fillColor=#ED7100;strokeColor=#ffffff;" value="">
+          <mxGeometry x="125.5" y="112.5" width="65" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="start-name" parent="control" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="시작 Lambda">
+          <mxGeometry x="10.5" y="193" width="295" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="start-sub" parent="control" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="운영자 선언">
+          <mxGeometry x="10.5" y="234" width="295" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="sfn" parent="control" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.step_functions;fillColor=#D80D70;strokeColor=#ffffff;" value="">
+          <mxGeometry x="520.5" y="112.5" width="65" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="sfn-name" parent="control" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="Step Functions">
+          <mxGeometry x="405.5" y="193" width="295" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="sfn-sub" parent="control" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="단계별 승인">
+          <mxGeometry x="405.5" y="234" width="295" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="worker" parent="control" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda;fillColor=#ED7100;strokeColor=#ffffff;" value="">
+          <mxGeometry x="941.5" y="112.5" width="65" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="worker-name" parent="control" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="Lambda 호출">
+          <mxGeometry x="779.0" y="193" width="390" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="worker-sub" parent="control" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="DB · 앱 · DNS 검증">
+          <mxGeometry x="779.0" y="234" width="390" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="declare" source="start" target="sfn" parent="control" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#132E47;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="invoke" source="sfn" target="worker" parent="control" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#132E47;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="opsname" parent="ops" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=31;fontStyle=1;fontColor=#132E47;" value="04    AWS 알림  ·  Grafana와 독립적으로 전달">
+          <mxGeometry x="29" y="17" width="1020" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="cw" parent="ops" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch_2;fillColor=#D80D70;strokeColor=#ffffff;" value="">
+          <mxGeometry x="200.5" y="112.5" width="65" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="cw-name" parent="ops" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="CloudWatch">
+          <mxGeometry x="3.0" y="193" width="460" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="cw-sub" parent="ops" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="경보 · EventBridge 이벤트">
+          <mxGeometry x="3.0" y="234" width="460" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="sns" parent="ops" vertex="1" style="sketch=0;outlineConnect=0;aspect=fixed;html=1;fontSize=12;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.sns;fillColor=#D80D70;strokeColor=#ffffff;" value="">
+          <mxGeometry x="579.5" y="112.5" width="65" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="sns-name" parent="ops" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=29;fontStyle=1;fontColor=#132E47;" value="SNS">
+          <mxGeometry x="464.5" y="193" width="295" height="41" as="geometry" />
+        </mxCell>
+        <mxCell id="sns-sub" parent="ops" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=23;fontStyle=0;fontColor=#405B70;" value="서울 · 버지니아">
+          <mxGeometry x="464.5" y="234" width="295" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="notify" source="cw" target="sns" parent="ops" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#132E47;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="slack" parent="ops" vertex="1" style="rounded=1;fillColor=none;strokeColor=#132E47;strokeWidth=3;fontSize=27;fontStyle=1;fontColor=#132E47;" value="Slack">
+          <mxGeometry x="854" y="110" width="174" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="via" parent="ops" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=center;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=24;fontStyle=0;fontColor=#405B70;" value="Amazon Q 연동">
+          <mxGeometry x="797" y="202" width="285" height="49" as="geometry" />
+        </mxCell>
+        <mxCell id="chat" source="sns" target="slack" parent="ops" edge="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeWidth=4;endArrow=block;endFill=1;endSize=5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeColor=#132E47;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="footer" parent="1" vertex="1" style="text;html=0;whiteSpace=wrap;overflow=visible;fillColor=none;strokeColor=none;align=left;verticalAlign=middle;fontFamily=Noto Sans CJK KR;fontSize=24;fontStyle=0;fontColor=#405B70;" value="실선은 요청과 실행 순서, 점선은 복제 데이터 방향입니다.   AWS 경보를 받아도 DNS는 운영자의 승인 후에 전환됩니다.">
+          <mxGeometry x="57" y="1354" width="2260" height="39" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
