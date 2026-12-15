@@ -2,21 +2,21 @@
 
 `infra/envs/azure-dr/`는 Korea Central DR Terraform 루트다. 기존 리소스 그룹 `FINAL`을 data로 읽고 VNet·사설 Flexible Server·DR 서비스 VM·Grafana VM을 관리한다. AWS는 별도 [AWS 운영 환경](../aws-prod/README.md) 루트와 state를 사용한다.
 
-2026-12-09 기준 **`Pet-DR-appgw` Application Gateway 본체·리스너·백엔드·헬스체크 프로브·라우팅은 Azure 콘솔에서 관리한다.** 전용 서브넷·공인 IP·보안그룹·서브넷과 보안그룹 연결은 [appgw-network.tf](appgw-network.tf)에서 Terraform으로 관리한다. 잠시 state에서 제외했던 네 자원은 기존 Azure ID로 다시 import했다. 본체는 import하거나 코드에 추가하지 않았다. [운영 토폴로지](../../../docs/architecture/production-topology.md)는 코드와 실제 운영 범위를 함께 확인해서 읽는다.
+**Application Gateway 본체는 이 Terraform 루트에서 생성하거나 가져오지 않는다.** 전용 서브넷·고정 공인 IP·보안그룹·서브넷 연결은 [appgw-network.tf](appgw-network.tf)에서 관리한다. [통합 DR 실행](../aws-prod/dr-failover/azure-preparation/ROUTE53-BACKUP.md)은 VM을 시작하고 게이트웨이를 준비한다. [진단 설정](gateway-diagnostics.tf)은 기존 본체를 이름으로 조회하므로, 복귀 후 본체가 없으면 `log_application_gateway_name = null`로 조회를 끄고 다음 생성 후 이름을 다시 지정한다.
 
-구독 ID, 노트북 IP, SSH 공개키, DB 비밀번호는 `terraform.tfvars`에만 둔다. 예시는 [terraform.tfvars.example](terraform.tfvars.example)다. `*.tfvars`는 Git에 올리지 않는다.
+[현재 토폴로지](../../../docs/architecture/current-topology.md) · [Blob 입력과 plan](../../../README.md#azure-dr) · [전체 입력](variables.tf)
 
 | 항목 | 현재 기준 |
 |---|---|
-| VNet | `Services-VNet` `10.30.0.0/24`. `GatewaySubnet` `10.30.0.96/27` 위에 `Pet-DR-vpngw`(VpnGw1AZ, 라우트 기반). 복제 구독 host는 아직 NLB다 |
+| VNet | `Services-VNet` `10.30.0.0/24`. `GatewaySubnet` `10.30.0.96/27` 위에 `Pet-DR-vpngw`(VpnGw1AZ, 라우트 기반). [DB 서브넷 경로](db-route.tf)는 서울 서비스망을 VPN으로 보낸다 |
 | 프라이빗 | `Pet-DR-private-1` `10.30.0.0/27`, Ubuntu 24.04 서비스 VM. 현재 크기는 `Standard_D4s_v5`, 사설 IP는 고정 `10.30.0.4`, 시스템 할당 관리 ID 사용. SSH 22는 `my_ip`와 별도 승인한 `vm_ssh_extra_ip`만 허용 |
 | 웹 진입 경로 | `Pet-DR-public-1` `10.30.0.64/27`의 기존 Application Gateway가 서비스 VM `10.30.0.4:80`으로 연결. 서비스 VM 보안그룹은 이 서브넷에서 오는 80번 요청을 허용 |
-| DB | `Pet-DR-db-1` `10.30.0.32/27` 위임, PostgreSQL 16 Flexible Server, `Standard_B2ats_v2`(2 vCore, 1 GiB), 공인 접속 꺼짐 |
+| DB | `Pet-DR-db-1` `10.30.0.32/27` 위임, PostgreSQL 16 Flexible Server, [GP_Standard_D2ds_v5](database.tf), 32 GiB, 백업 14일, 공인 접속 꺼짐 |
 | NAT | VM·DB 서브넷이 인터넷으로 송신할 때 `Public-IP`를 쓴다. 서울 사설 RDS로의 접근에는 두 클라우드 사이의 라우팅이 별도로 필요하다. |
 | 접속 | 노트북 → VM 공인 IP SSH → VM에서 사설 FQDN으로 `psql` |
 | 자격 증명과 state | Azure CLI로 로그인한 운영자가 Entra ID로 전용 Blob 컨테이너에 접근한다. DB 관리자 비밀번호가 포함되는 state는 팀 배포 권한으로 보호한다. |
 | 환경 태그 | DR 환경의 `environment` 값은 `azure_dr` |
-| 후속 | 컨테이너, Route 53 80/443 |
+| 서비스 전환 | [Azure 서비스 검증과 Route 53 승인](../aws-prod/dr-failover/traffic-switch/README.md) 후 공인 IP로 전환 |
 
 ### 서비스 VM의 추가 SSH 접속
 
@@ -116,9 +116,7 @@ azurerm_subnet_network_security_group_association.appgw
 
 **import는 이미 있는 자원과 Terraform 코드를 연결하는 작업이다.** 이번에는 실제 서브넷·공인 IP·보안그룹을 새로 만들거나 삭제하지 않았다. 네 관리 기록이 추가됐으며, outputs는 동일하다. import 과정에서 로그인 정보를 나타내는 data source의 ID와 Grafana VM의 `termination_notification` 상태 표현도 provider에 의해 갱신됐다. 이 갱신은 Azure VM 설정을 변경하는 apply가 아니다. 이후 전체 plan에서도 변경 0개를 확인했다.
 
-**복구는 이미 완료했으므로 팀원이 import를 반복할 필요는 없다.** PR #146은 닫힌 상태로 유지한다. 최종 코드는 `fix/azure-dr-preserve-running-resources` 브랜치에서 별도 PR로 검토한다. 현재 main `38c427f`에는 네 선언이 없으므로 이 state에 기존 main을 그대로 apply하지 않는다. 검토·병합 시에는 최신 plan을 다시 확인한다.
-
-새 환경에서는 Terraform으로 주변 네트워크까지 준비한 뒤 담당자가 본체·리스너·백엔드·프로브를 콘솔에서 연결한다. **전체 destroy 전에는 콘솔의 Application Gateway를 먼저 정리하거나 의존 관계를 해소해야 한다.** 본체가 사용하는 서브넷·공인 IP를 Terraform이 지우려 하면 Azure에서 사용 중인 자원으로 거부할 수 있다. 본체가 state 밖에 있다는 사실은 주변 네트워크의 삭제까지 보장하지 않는다.
+네 자원 복구는 [PR #148](https://github.com/bespinglobal-finalproject-kdt5/petclinic-infra/pull/148)에 반영됐다. 같은 state에서 import를 반복할 필요가 없다. 본체가 서브넷·공인 IP를 사용 중이면 Azure에서 주변 네트워크의 삭제를 거부할 수 있다. [복귀 시 보존할 자원](../../../docs/runbooks/dr-failback.md)을 먼저 확인한다.
 
 ### Grafana의 custom_data와 user_data 구분
 
@@ -148,7 +146,7 @@ Grafana의 교체 원인은 기존 state의 첫 부팅 스크립트와 현재 �
 
 `ignore_changes = [custom_data]`는 기존 VM을 보존하기 위한 제한적인 선택이다. **이후 설치 스크립트를 수정해도 기존 VM에는 자동 반영되지 않는다.** 기존 Grafana 설정 변경은 담당자가 별도 배포 절차로 진행해야 한다. VM을 새로 생성할 때는 저장소의 현재 스크립트를 사용하므로, 이번 PR만으로 기존 VM 내부 설정·대시보드까지 완전히 재구축할 수 있다고 보장하지 않는다. `ignore_changes = all`이나 `prevent_destroy`는 추가하지 않았다.
 
-### 실제 Azure plan 검증 결과
+### 2026-12-09 당시 네트워크 복구 검증 기록
 
 2026-12-09, Terraform 1.12.2 / AzureRM 5.15.0, `ba005` 개인 Azure 로그인, 구독 `b560586a-65a7-4ad6-9301-a7ae749b0155`로 확인했다. 기존 Blob state와 같은 Blob에서 다운로드한 공유 tfvars를 사용했다.
 
@@ -158,7 +156,7 @@ Grafana의 교체 원인은 기존 state의 첫 부팅 스크립트와 현재 �
 - `terraform fmt -check -recursive infra`, Azure `terraform validate` 통과.
 - 운영 자원의 `apply`·`destroy`는 실행하지 않았다. 위 네 자원의 state 제외 후 재import까지 완료했으며, state 원문 직접 편집이나 과거 state 전체 복원은 하지 않았다. plan은 Azure provider 자동 등록을 끈 환경(`ARM_RESOURCE_PROVIDER_REGISTRATIONS=none`)에서 수행했다.
 
-state 제외·복구 내역과 전체 변경 목록, 코드 수정 이유는 [이슈 #147](https://github.com/bespinglobal-finalproject-kdt5/petclinic-infra/issues/147)에 기록했다. 현재 main에는 네트워크 선언 누락, VM 변경과 Grafana 교체 문제가 남아 있다. 이번 검증은 수정 브랜치 기준이며 main 적용 승인으로 해석하지 않는다.
+state 제외·복구 내역과 전체 변경 목록, 코드 수정 이유는 [이슈 #147](https://github.com/bespinglobal-finalproject-kdt5/petclinic-infra/issues/147)에 기록했다. 위 수치는 당시 두 버전을 비교한 기록이다.
 
 이는 확인 시점과 해당 입력값 기준의 결과다. 운영 자원이나 코드가 바뀌면 apply 전에 다시 plan을 확인한다. Application Gateway 본체와 VM 내부의 실제 서비스 동작은 이 plan 결과만으로 검증되지 않는다.
 
@@ -168,13 +166,8 @@ GitHub Actions는 `fmt`, `init -backend=false -lockfile=readonly`, `validate`, T
 
 ### 팀원이 Azure 환경에 연결하는 방법
 
-1. `az login` 후 `az account set --subscription <구독-ID>`로 `FINAL`이 있는 구독을 선택한다. 로컬 입력은 [예시 파일](terraform.tfvars.example)을 참고한다.
-2. 운영자의 Entra 보안 그룹에 `tfstate` 컨테이너 범위로 `Storage Blob Data Contributor`를 부여한다. VM·DB를 만들 리소스 그룹 권한은 별도로 관리한다.
-3. 처음 체크아웃했다면 저장소 루트에서 아래 명령을 실행한다. 첫 배포 전 검토 대상은 Azure DR 리소스다. 이미 로컬에서 배포한 이력이 있다면 먼저 [기존 state 이전 절차](../../STATE.md)를 확인한다.
-
-```bash
-terraform -chdir=infra/envs/azure-dr init -lockfile=readonly
-terraform -chdir=infra/envs/azure-dr plan
-```
+1. `az login` 후 `az account set --subscription <구독-ID>`로 `FINAL`이 있는 구독을 선택한다.
+2. 담당자가 `tfstate` 컨테이너에서 Blob 읽기·잠금 권한을 확인한다. 팀은 컨테이너 범위의 `Storage Blob Data Contributor`를 사용한다. VM·DB 등 리소스 그룹 권한은 별도다.
+3. [Azure DR plan 명령](../../../README.md#azure-dr)으로 공유 입력을 받아 실행한다. 기존 로컬 state가 있다면 [이전 절차](../../STATE.md)를 먼저 확인한다.
 
 [CI 정의](../../../.github/workflows/terraform-check.yml) · [서울 RDS 정의](../aws-prod/seoul-vpc1-service/rds-database.tf) · [대역 예약 근거](../../NETWORK.md) · [환경별 state](../../STATE.md) · [공통 태그](../../TAGS.md)

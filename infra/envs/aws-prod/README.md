@@ -1,21 +1,23 @@
 # AWS 운영 환경
 
-[기존 PROD 반영 순서와 변경 전후 비교](../../../docs/고객사-PROD-재구축.md)
-
+[현재 토폴로지](../../../docs/architecture/current-topology.md) · [AWS 운영 plan과 DR ZIP 빌드](../../../README.md#aws-prod) · [재구축](../../../README.md#재구축)
 
 `infra/envs/aws-prod/`는 서울 리소스 및 글로벌 서비스를 함께 관리하는 Terraform 루트다. 운영 state는 서울 S3 버킷 `petclinic-prod-tfstate-seoul`의 `petclinic/aws-prod/terraform.tfstate`에 저장하며 S3 잠금 파일을 사용한다. [루트 모듈 연결](main.tf) · [backend 설정](backend.tf) · [state 접근과 복구](../../STATE.md)
 
 ## 모듈 구성
 
-각 모듈은 사용하는 조회를 자체 `data.tf`에 모은다. 루트는 기존 Route 53 공개 호스팅 영역을 조회해 CloudFront 모듈로 import한다. 모듈의 A·AAAA 별칭과 ACM 검증 CNAME은 이 영역을 직접 참조한다. [루트 조회](data.tf) · [CloudFront 정책·ALB·원본 IP 대역 목록](cloudfront/data.tf) · [EKS 네트워크·OIDC](eks/data.tf) · [관리 VPC의 Ubuntu AMI](seoul-vpc2-management/data.tf) · [영역 import](imports.tf) · [루트 출력](outputs.tf)
+기존 DNS 영역과 WAF가 state에 없을 때만 [명시적인 ID로 가져온다](imports.tf). 공개 배포에서는 [내부 ALB 태그와 VPC](cloudfront/data.tf)를 확인한다.
 
 | 하위 모듈 | 관리하는 자원 |
 |---|---|
 | [seoul_vpc1](seoul-vpc1-service/main.tf) | 서울 서비스 VPC, 앱·DB·퍼블릭 서브넷 각 2개, IGW·NAT, 피어링 반환 경로, [Azure DR VPN과 RDS 5432 규칙](seoul-vpc1-service/azure-dr-vpn-sg.tf), [Multi-AZ RDS PostgreSQL](seoul-vpc1-service/rds-database.tf) |
-| [seoul_vpc2](seoul-vpc2-management/main.tf) | 서울 관리 VPC와 두 서브넷, 관리 IGW·NAT, 빌드·관리 EC2, SSM 엔드포인트. [EC2 모듈 연결](seoul-vpc2-management/servers.tf) |
+| [seoul_vpc2](seoul-vpc2-management/main.tf) | 서울 관리 VPC와 두 서브넷, 관리 IGW·NAT, 빌드·관리·Grafana EC2, SSM 엔드포인트. [EC2 모듈 연결](seoul-vpc2-management/servers.tf) |
 | [connectivity](connectivity/) | 서울 VPC 간 피어링과 양방향 DNS 해석 옵션, 관리 EC2·EKS·RDS 간 보안 그룹 규칙 |
 | [eks](eks/cluster.tf) | 비공개 EKS 클러스터, 관리형 노드 그룹, EKS 애드온, 관리자 접근 권한, 컨트롤러 IAM 역할 |
-| [cloudfront](cloudfront/cloudfront.tf) | Route 53, CloudFront용 미국 동부 ACM 인증서, ALB용 서울 ACM 인증서, CloudFront 배포 및 선택적 VPC Origin |
+| [cloudfront](cloudfront/cloudfront.tf) | Route 53, CloudFront용 미국 동부 ACM 인증서, ALB용 서울 ACM 인증서, CloudFront 배포 및 선택적 VPC Origin, 비공개 S3, WAF |
+| [monitoring](monitoring/slack.tf) | 서울·버지니아 SNS, CloudWatch 경보, EventBridge와 Amazon Q의 Slack 연동 |
+| [audit](S3/), [rds_cloud_log](RDS-cloud-log/) | CloudTrail, 접근·DB·EKS 로그 수집과 보관 |
+| [dr_activation 및 db_dr_failover](dr-failover/README.md) | 버지니아에서 실행할 DR Lambda와 Step Functions. 실행·승인은 별도 |
 
 기존 서울 운영 state를 사용하는 배포 담당자는 모듈 분리 전 주소가 남아 있는지 확인한다. 아래 state 관리 문서의 주소표로 이전한 뒤 전체 plan에서 AWS 리소스 생성·변경·삭제가 각각 0건인지 확인한다. [서울 운영 state 주소 이전](../../STATE.md#서울-모듈-주소-이전)
 
@@ -23,7 +25,7 @@
 
 ## 운영 입력과 출력
 
-새 체크아웃은 이 디렉터리에서 `cp terraform.tfvars.example terraform.tfvars`로 시작한다. 계정 ID를 운영값으로 바꾸고 노드·애드온 버전을 확인한다. 승인된 EKS 관리자 ARN 목록은 로컬 `terraform.tfvars` 또는 기존 `terraform.tfvars.json`에 `admin_principal_arns`로 지정한다. Git에는 예시 파일만 포함한다. [입력 예시](terraform.tfvars.example)
+기존 PROD는 [공유 tfvars 다운로드와 plan 절차](../../../README.md#aws-prod)를 따른다. 아래는 주요 입력이다. [전체 선언](variables.tf)과 [자동 입력](existing-prod.auto.tfvars)을 함께 확인한다.
 
 | 입력 | 값 |
 |---|---|
@@ -31,7 +33,9 @@
 | `aws_region` | `ap-northeast-2` |
 | `availability_zones` | 서로 다른 서울 표준 AZ 2개. 운영 순서는 2a, 2c이며 관리 VPC의 두 서브넷은 첫 번째 AZ를 사용한다. |
 | `node_release_version`, `addon_versions` | 필수 입력. 서울에서 사용할 노드 AMI 릴리스와 `vpc-cni`, `coredns`, `kube-proxy`, `metrics-server`의 빌드 버전을 지정한다. |
-| `cluster_name`, `kubernetes_version`, `node_instance_type`, `node_scaling` | 기본값은 `petclinic-prod-eks`, Kubernetes 1.36, `t3.medium`, 최소 2·희망 2·최대 4대다. |
+| `cluster_name`, `kubernetes_version`, `node_instance_type`, `node_scaling` | 기본 클러스터는 `petclinic-prod-eks`, Kubernetes 1.36이다. [현재 노드 그룹](eks/nodes.tf)은 `app-m7i-al2023` 하나이며 `m7i.large`를 직접 지정한다. `node_instance_type`은 이 그룹의 사양을 바꾸지 않는다. 기본 최소 2·희망 2·최대 4대이고 운영 중 희망 수는 Cluster Autoscaler가 조정한다. |
+| `ubuntu_eks_ami_id` | 입력은 여전히 필수지만 현재 노드 그룹은 AL2023 릴리스를 사용한다. |
+| `azure_tenant_id`, `azure_client_id` | 통합 DR 실행용 Entra 앱의 테넌트·클라이언트 ID다. |
 | `admin_principal_arns` | 필수 입력. 운영자가 관리할 IAM 사용자·역할 ARN 목록이다. 관리 EC2 역할은 루트가 자동으로 추가한다. |
 | `db_master_password` | RDS 마스터 계정의 비밀번호 입력. DB 모듈의 쓰기 전용 인수로 전달한다. |
 | `eks_alb_arn` | 내부 ALB의 ARN. 지정하면 해당 ALB용 HTTPS VPC Origin을 준비한다. 기본값은 `null`이다. |
@@ -50,28 +54,15 @@
 
 ## 서비스 진입점과 CloudFront 전환
 
-11월 28일 기준 공개 ALB의 HTTP 80과 내부 ALB의 HTTPS 443 대상 그룹은 모두 정상이다. Route 53의 `mission-critical.site` A·AAAA 별칭은 CloudFront를 가리킨다. [Route 53](cloudfront/dns.tf)
+[평상시 A·AAAA](cloudfront/dns.tf)는 CloudFront를 가리킨다. [배포 설정](cloudfront/cloudfront.tf)에서 `serve_spa_from_s3 = true`이면 화면과 정적 파일은 S3로, `/petclinic/api`와 하위 경로는 내부 ALB로 보낸다. `serve_static_from_s3`만 켜면 일부 파일만 S3로 가고 HTML은 ALB로 간다. API만 전달하는 현재 HTTPRoute에서는 HTML을 제공할 별도 경로 없이 SPA 모드를 끄면 화면이 열리지 않을 수 있다.
 
-11월 30일 공개 전환 후 요청은 Route 53 → CloudFront → HTTPS VPC Origin → 기존 EKS 내부 ALB로 전달된다. `cloudfront_enabled = true`일 때 웹과 API 경로 모두 `Managed-AllViewer`로 서비스 도메인의 Host 헤더를 전달한다. 전환 후 `https://mission-critical.site/`에서 PetClinic HTML을, `/petclinic/api/vets`에서 JSON을 각각 HTTP 200으로 확인했다. [배포 설정](cloudfront/cloudfront.tf) · [VPC Origin](cloudfront/vpc-origin.tf)
-
-운영에서는 로컬 tfvars의 기존 `eks_alb_arn`을 유지한다. 새 환경에서 내부 ALB를 만들기 전에는 `cloudfront_enabled = false`로 지정하고 ARN을 생략한다. ALB가 준비되면 ARN을 입력해 비활성 상태에서 VPC Origin을 먼저 준비할 수 있다. 공개 전환 시에는 같은 ARN을 유지하고 `cloudfront_enabled = true`로 설정한다. 서비스 전체를 삭제하면 공개 DNS 영역, 서울 ALB 인증서, 미국 동부 뷰어 인증서와 공통 검증 CNAME도 삭제 대상이다. 새 영역을 만들면 도메인 등록처 또는 상위 DNS에서 새 네임서버로 위임해야 인증서 검증이 끝난다. [인증서](cloudfront/acm.tf) · [운영 변수 예시](terraform.tfvars.example)
-
-### 정적 파일을 S3로 전환하는 순서
-
-운영 입력은 `serve_static_from_s3 = true`를 사용한다. 저장소의 변수 기본값은 `false`이므로 새 환경에서는 파일을 준비한 뒤 전환할 수 있다. 운영 설정에서 HTML과 API는 내부 ALB가, 아래 다섯 패턴의 정적 파일은 CloudFront가 OAC로 읽는 비공개 S3 버킷이 제공한다.
-
-1. 기본값 `serve_static_from_s3 = false`로 비공개 버킷, OAC, 버킷 정책을 준비한다. 웹과 API 요청은 기존 내부 ALB가 처리한다.
-2. 현재 EKS에서 서비스하는 웹 이미지와 **같은 릴리스**의 정적 파일을 `terraform output -raw static_bucket_name`으로 확인한 버킷에 올린다. URL과 S3 객체 키를 맞추고, 배포 산출물 목록과 객체의 내용·Content-Type을 대조한다. 초기 HTML이 참조하는 JS·CSS 외에 지연 로딩 청크와 미디어도 포함한다.
-3. 확인 후 운영 입력에 `serve_static_from_s3 = true`를 지정하고 plan을 검토한다. 전환하면 `/assets/*`, `/media/*`, `/*.js`, `/*.css`, `/favicon.ico`만 S3로 향한다. 우선순위가 높은 `/petclinic/api/*`와 기본 경로(HTML)는 내부 ALB를 유지한다. 배포 후 서비스 도메인에서 실제 JS·CSS의 상태·Content-Type과 API 응답을 확인한다.
-4. 새 웹 릴리스도 정적 파일을 먼저 업로드하고 HTML을 배포한다. 문제가 생기면 `false`로 되돌려 적용하고, 필요하면 전환 경로의 CloudFront 캐시를 무효화한 뒤 확인한다.
+웹 배포 담당자는 [출력](outputs.tf) `web_deploy`를 GitHub의 `s3-deploy` 환경 변수 `WEB_DEPLOY_TARGET`과 대조한다. EKS의 WAS는 [SSM의 Proxy 설정](../../../docs/kubernetes-ssm.md)을 사용한다.
 
 ## Azure DR에서 RDS로 가는 경로
 
-구독은 Azure `10.30.0.32/27`에서 IPsec으로 RDS writer 사설 IP의 TCP 5432에 붙는다. RDS 보안 그룹 규칙 `rds_from_azure_flexible_server`가 그 서브넷만 허용한다. [규칙](seoul-vpc1-service/azure-dr-vpn-sg.tf) DB 라우트 테이블의 `10.30.0.0/24`는 VGW로 간다. NAT Gateway와 `rds_from_azure_dr_nat`는 남아 있다.
+Azure DB 구독은 `10.30.0.32/27`에서 VPN을 통해 RDS writer의 사설 주소에 접속한다. [보안그룹](seoul-vpc1-service/azure-dr-vpn-sg.tf)은 SQL 확인용 서비스 VM `10.30.0.4/32`에도 별도로 TCP 5432를 허용한다. [DB 반환 경로](seoul-vpc1-service/main.tf)는 VPN을 사용하는 경우 `10.30.0.0/24`를 가상 프라이빗 게이트웨이로 보낸다.
 
-`AWS-Azure` NLB와 `AWS-Azure-static` 코드는 7번에서 뺐고, apply로 AWS의 `AWS-Azure`도 지웠다. Multi-AZ로 writer 사설 IP가 바뀌면 구독 host를 새 IP로 바꾼다.
-
-EKS 모듈은 AL2023 x86_64 관리형 노드 그룹, EKS 애드온 4개, AWS Load Balancer Controller와 Cluster Autoscaler용 IAM 역할을 관리한다. Angular와 Spring REST 소스는 팀의 애플리케이션 저장소에 있다. [노드 그룹](eks/nodes.tf) · [애드온](eks/addons.tf) · [컨트롤러 IAM](eks/controllers.tf) · [애플리케이션 소스](https://github.com/bespinglobal-finalproject-kdt5/petclinic-eks-app)
+[DR 전환](dr-failover/README.md) 후에는 일반 plan이 CloudFront로 DNS를 되돌리려 할 수 있다. [복귀 절차](../../../docs/runbooks/dr-failback.md)에 따라 데이터와 서비스 준비를 확인한다.
 
 ## 서울 빌드·관리 서버
 
