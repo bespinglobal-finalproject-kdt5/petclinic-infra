@@ -97,6 +97,16 @@
         "current": { "text": "db-proxy", "value": "db-proxy" },
         "hide": 2,
         "options": [{ "text": "db-proxy", "value": "db-proxy", "selected": true }]
+      },
+      {
+        "name": "prometheus",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "refresh": 1,
+        "includeAll": false,
+        "multi": false,
+        "hide": 0
       }
     ]
   },
@@ -472,30 +482,24 @@
     {
       "id": 9,
       "type": "stat",
-      "title": "RDS CPU 크레딧",
-      "description": "db.t4g.small. 잔량이 낮으면 CPU가 제한됩니다.",
-      "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
+      "title": "API 200 성공률",
+      "description": "Prometheus(WAS Actuator) 기준 최근 1분간 /api/* 경로의 HTTP 200 응답 비율(%).",
+      "datasource": { "type": "prometheus", "uid": "${prometheus}" },
       "gridPos": { "h": 4, "w": 6, "x": 18, "y": 7 },
       "targets": [
         {
           "refId": "A",
-          "datasource": { "type": "cloudwatch", "uid": "cloudwatch-prod" },
-          "queryMode": "Metrics",
-          "metricQueryType": 0,
-          "metricEditorMode": 0,
-          "region": "ap-northeast-2",
-          "namespace": "AWS/RDS",
-          "metricName": "CPUCreditBalance",
-          "statistic": "Average",
-          "period": "60",
-          "matchExact": true,
-          "dimensions": { "DBInstanceIdentifier": "$db" },
-          "label": "credits"
+          "datasource": { "type": "prometheus", "uid": "${prometheus}" },
+          "editorMode": "code",
+          "expr": "(sum(rate(http_server_requests_seconds_count{uri=~\".*/api/.*\", status=\"200\"}[1m])) or vector(0)) / (sum(rate(http_server_requests_seconds_count{uri=~\".*/api/.*\"}[1m])) > 0) * 100",
+          "instant": true,
+          "legendFormat": "API 200 %",
+          "range": false
         }
       ],
       "options": {
         "colorMode": "background",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
@@ -503,13 +507,17 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "noValue": "-",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               { "color": "red", "value": null },
-              { "color": "yellow", "value": 50 },
-              { "color": "green", "value": 100 }
+              { "color": "yellow", "value": 95 },
+              { "color": "green", "value": 99 }
             ]
           }
         },
