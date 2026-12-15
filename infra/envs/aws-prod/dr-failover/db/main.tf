@@ -55,6 +55,9 @@ resource "aws_lambda_function" "db" {
   }
 
   lifecycle {
+    # 노드 교체 동안 운영의 DB DR Lambda ZIP을 유지한다.
+    ignore_changes = [source_code_hash]
+
     precondition {
       condition     = fileexists(local.zip_path)
       error_message = "먼저 dr-failover/db/tools/build.py를 실행해 dist/db-failover.zip을 생성하세요."
