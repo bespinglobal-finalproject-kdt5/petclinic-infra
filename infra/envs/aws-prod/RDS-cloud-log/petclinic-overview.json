@@ -491,14 +491,15 @@
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "${prometheus}" },
           "editorMode": "code",
-          "expr": "(sum(rate(http_server_requests_seconds_count{uri=~\".*/api/.*\", status=\"200\"}[1m])) or vector(0)) / sum(rate(http_server_requests_seconds_count{uri=~\".*/api/.*\"}[1m])) * 100",
+          "expr": "(sum(rate(http_server_requests_seconds_count{uri=~\".*/api/.*\", status=\"200\"}[1m])) or vector(0)) / (sum(rate(http_server_requests_seconds_count{uri=~\".*/api/.*\"}[1m])) > 0) * 100",
+          "instant": true,
           "legendFormat": "API 200 %",
-          "range": true
+          "range": false
         }
       ],
       "options": {
         "colorMode": "background",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
