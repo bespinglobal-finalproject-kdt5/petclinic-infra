@@ -16,7 +16,7 @@ jobs:
     steps:
       # PR에 올라온 Terraform 코드를 GitHub Actions 실행 환경으로 가져옴
       - name: Check out PR code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # Terraform 1.12.2 버전을 고정해서 사용 => 멘토님께서 버전 관리 어떻게 할지 여쭤보심
       - name: Install Terraform
